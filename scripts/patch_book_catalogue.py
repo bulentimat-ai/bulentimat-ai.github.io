@@ -57,6 +57,8 @@ for rel in ("books/index.html", "tr/books/index.html"):
                 card, count=1, flags=re.S
             )
             assert n == 1, f"Could not normalize format label for {title} in {rel}"
+            # Remove an accidental duplicate format paragraph from earlier builds.
+            card2 = re.sub(r'<p class="book-format-label">.*?</p>', "", card2, flags=re.S)
             html = html[:match.start()] + card2 + html[match.end():]
             found = True
             break
