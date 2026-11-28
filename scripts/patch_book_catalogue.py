@@ -153,3 +153,66 @@ for rel in ("index.html", "tr/index.html"):
     assert not re.search(r'<small>\s*The Tale of a Husky\s*</small>', panel), f"Stale Husky descriptor in {rel}"
     assert panel.count("<small>") == 3, f"Missing format labels in {rel}"
 print("PASS: EN/TR Books catalogues show three books; homepage shows three one-line titles with format-only labels.")
+
+# Shared book-detail and catalogue design, applied after all book generators.
+slugs = ("seven-went-up-six-came-down", "awooo-chronicles", "awooo-the-tale-of-a-husky")
+for lang in ("", "tr/"):
+    tr = bool(lang)
+    folder = root / lang / "books"
+    template = (folder / slugs[2] / "index.html").read_text(encoding="utf-8")
+    for slug in slugs:
+        page = folder / slug / "index.html"
+        doc = page.read_text(encoding="utf-8")
+        seven = slug == slugs[0]
+        asin = "B0HBJHR583" if seven else "B0HSP3CDBF"
+        if seven:
+            doc = doc.replace('book-hero seven-book-hero', 'book-hero')
+            doc = re.sub(r'<p class="seven-book-kicker">.*?</p>', '', doc, flags=re.S)
+            cover = re.search(r'<section class="section-space" id="book-cover">.*?</section>', doc, re.S).group()
+            gallery = re.search(r'<section class="section-space" id="book-covers">.*?</section>', template, re.S).group()
+            gallery = re.sub(r'<figure class="cover-card">(?:(?!</figure>).)*?husky-back\.webp(?:(?!</figure>).)*?</figure>', '', gallery, flags=re.S)
+            gallery = gallery.replace('husky-front.webp','seven-went-up-front.jpg').replace('AWOOO: The Tale of a Husky','SEVEN WENT UP — SIX CAME DOWN').replace('book-tale','book-seven')
+            gallery = re.sub(r'<h2>.*?</h2>', '<h2>'+('Ön kapak' if tr else 'Front cover')+'</h2>', gallery, count=1)
+            gallery = re.sub(r'</h2></div><p>.*?</p>', '</h2></div><p>'+('Kapak görselini inceleyin.' if tr else 'Select the cover to examine it.')+'</p>', gallery, count=1, flags=re.S)
+            doc = doc.replace(cover, gallery)
+            preview = '<section class="section-space preview-section" id="read-preview"><div class="section-heading"><div><span class="section-kicker">'+('ÖNİZLEME' if tr else 'EXCLUSIVE PREVIEW')+'</span><h2>'+('Kitaba ilk bakış' if tr else 'A first look inside')+'</h2></div><p>'+('Amazon ürün sayfasında mevcutsa okuma örneğini açabilirsiniz.' if tr else 'Visit the Amazon product page to read a sample when available.')+'</p></div><div class="pdf-toolbar"><div><strong>SEVEN WENT UP — SIX CAME DOWN</strong><small>Amazon</small></div><a class="button button-primary compact" href="https://www.amazon.com/dp/B0HBJHR583" target="_blank" rel="noopener noreferrer">'+('Amazon’da incele' if tr else 'View on Amazon')+' ↗</a></div></section>'
+            doc = doc.replace(gallery, gallery + preview)
+            store = re.search(r'<section class="section-space"><div class="section-heading">(?:(?!</section>).)*?id="amazon-stores".*?</section>', template, re.S).group()
+            store = re.sub(r'/dp/B0[A-Z0-9]+', '/dp/'+asin, store)
+            doc = re.sub(r'<section class="section-space seven-buy-section".*?</section>', lambda m:store, doc, flags=re.S)
+            lightbox = re.search(r'<div class="lightbox" id="lightbox".*?(?=<script)', template, re.S)
+            if lightbox and 'id="lightbox"' not in doc:
+                doc = doc.replace('</body>', lightbox.group().strip()+'</body>')
+            for cssname in ('kindle-stores.css','book-actions.css'):
+                if cssname not in doc:
+                    doc = doc.replace('</head>', '<link rel="stylesheet" href="/assets/css/'+cssname+'"></head>')
+        actions = '<div class="detail-actions standard-book-actions"><a class="button button-outline" href="#read-preview">'+('Örnek oku' if tr else 'Read a sample')+' ↓</a><a class="button button-outline" href="#book-covers">'+('Kapakları gör' if tr else 'View covers')+' ↓</a><a class="button button-primary book-buy-cta" href="#amazon-stores">'+('Satın al' if tr else 'Buy on Amazon')+' ↓</a></div>'
+        doc = re.sub(r'<div class="detail-actions">.*?</div>', lambda m:actions, doc, count=1, flags=re.S)
+        doc = re.sub(r'<p class="soft-meta">.*?</p>', '<p class="soft-meta">'+('Yazar: ' if tr else 'By ')+'Bülent İmat · Kindle eBook · Paperback</p>', doc, count=1, flags=re.S)
+        doc = re.sub(r'(?:\.\./)+assets/', '/assets/', doc)
+        for anchor in ('read-preview','book-covers','amazon-stores'):
+            assert 'id="'+anchor+'"' in doc, (page,anchor)
+        doc = doc.replace('</head>', '<link rel="stylesheet" href="/assets/css/book-standard.css?v=1"></head>')
+        page.write_text(doc, encoding="utf-8")
+    catalog = folder / "index.html"
+    doc = catalog.read_text(encoding="utf-8")
+    for slug in slugs:
+        pattern = r'<article class="book-list-card[^"]*"(?:(?!</article>).)*?</article>'
+        def update_card(m):
+            card=m.group()
+            if 'href="'+slug+'/"' not in card: return card
+            actions='<div class="book-list-actions standard-catalog-actions"><a class="button button-outline" href="'+slug+'/">'+('Kitabı keşfet' if tr else 'Explore book')+' ↗</a><a class="button button-outline" href="'+slug+'/#read-preview">'+('Örnek oku' if tr else 'Read a sample')+' ↓</a><a class="button button-primary" href="'+slug+'/#amazon-stores">'+('Satın al' if tr else 'Buy on Amazon')+' ↓</a></div>'
+            return re.sub(r'<div class="book-list-actions">.*?</div>',lambda x:actions,card,flags=re.S)
+        doc=re.sub(pattern,update_card,doc,flags=re.S)
+    doc=doc.replace('</head>','<link rel="stylesheet" href="/assets/css/book-standard.css?v=1"></head>')
+    catalog.write_text(doc,encoding="utf-8")
+(root/'assets/css/book-standard.css').write_text("""
+.standard-book-actions,.standard-catalog-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.standard-book-actions>a,.standard-catalog-actions>a{margin:0!important;justify-content:center;text-align:center;white-space:normal;min-height:46px}
+.standard-book-actions>a:last-child,.standard-catalog-actions>a:last-child{grid-column:1/-1}
+#read-preview,#book-covers,#amazon-stores{scroll-margin-top:110px}
+.book-list-content .standard-catalog-actions{margin-top:20px}
+.book-hero .book-hero-art img{object-fit:contain}
+@media(min-width:900px){.standard-book-actions,.standard-catalog-actions{grid-template-columns:repeat(3,minmax(0,1fr))}.standard-book-actions>a:last-child,.standard-catalog-actions>a:last-child{grid-column:auto}}
+""",encoding="utf-8")
+print("PASS: shared bilingual book detail and catalogue actions")
