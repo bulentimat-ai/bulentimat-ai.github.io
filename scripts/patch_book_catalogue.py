@@ -216,3 +216,99 @@ for lang in ("", "tr/"):
 @media(min-width:900px){.standard-book-actions,.standard-catalog-actions{grid-template-columns:repeat(3,minmax(0,1fr))}.standard-book-actions>a:last-child,.standard-catalog-actions>a:last-child{grid-column:auto}}
 """,encoding="utf-8")
 print("PASS: shared bilingual book detail and catalogue actions")
+
+
+# Final shared book template: original cover artwork and a public 12-page excerpt.
+# Only the two covers and excerpt are in this archive, never the full book.
+import hashlib
+import io
+import urllib.request
+import zipfile
+asset_url = "https://d2ol7oe51mr4n9.cloudfront.net/user_3Lum1zJjO96eiqJljGZPc2qT8El/c3a21e09-fd9f-4e32-881d-8d1b5f33b79c.zip"
+req = urllib.request.Request(asset_url, headers={"User-Agent": "Mozilla/5.0"})
+with urllib.request.urlopen(req, timeout=60) as response:
+    archive = response.read()
+assert hashlib.sha256(archive).hexdigest() == "8c15aad6060a9b936712027fbbc73206887fa0004f9a963f5de9b6b33138bdaa"
+with zipfile.ZipFile(io.BytesIO(archive)) as z:
+    assert set(z.namelist()) == {"front.webp", "back.webp", "preview.pdf"}
+    for src, dest in (
+        ("front.webp", "assets/images/seven-went-up-front.webp"),
+        ("back.webp", "assets/images/seven-went-up-back.webp"),
+        ("preview.pdf", "assets/previews/seven-went-up-preview.pdf"),
+    ):
+        p = root / dest
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(z.read(src))
+
+title = "SEVEN WENT UP — SIX CAME DOWN"
+def get_section(doc, anchor):
+    return re.search(r'<section\b[^>]*id="' + anchor + r'"[^>]*>.*?</section>', doc, re.S).group()
+def store_section(doc):
+    return re.search(r'<section class="section-space"><div class="section-heading">(?:(?!</section>).)*?id="amazon-stores".*?</section>', doc, re.S).group()
+
+for lang in ("", "tr/"):
+    tr = bool(lang)
+    folder = root / lang / "books"
+    template = (folder / slugs[2] / "index.html").read_text(encoding="utf-8")
+    for slug in slugs:
+        page = folder / slug / "index.html"
+        doc = page.read_text(encoding="utf-8")
+        if slug == slugs[0]:
+            gallery = get_section(template, "book-covers")
+            gallery = gallery.replace("husky-front.webp", "seven-went-up-front.webp").replace("husky-back.webp", "seven-went-up-back.webp").replace("AWOOO: The Tale of a Husky", title).replace("book-tale", "book-seven")
+            doc = doc.replace(get_section(doc, "book-covers"), gallery)
+            preview = get_section(template, "read-preview")
+            preview = preview.replace("awooo-the-tale-of-a-husky-preview.pdf", "seven-went-up-preview.pdf").replace("AWOOO: The Tale of a Husky", title)
+            preview = re.sub(r'<small>PDF.*?</small>', '<small>PDF · 12 '+('sayfa' if tr else 'pages')+'</small>', preview, count=1)
+            desc = ("Bu önizleme, kapak dâhil PDF’nin ilk 12 sayfasını içerir. Kitabın tamamı burada yayımlanmamaktadır." if tr else "This preview contains the first 12 pages of the PDF, including the cover. The complete book is not hosted here.")
+            preview = re.sub(r'</h2></div><p>.*?</p>', '</h2></div><p>'+desc+'</p>', preview, count=1, flags=re.S)
+            doc = doc.replace(get_section(doc, "read-preview"), preview)
+            # Adopt the exact existing site header, footer, language switch and gallery scripts.
+            for tag in ("header", "footer"):
+                pattern = r'<'+tag+r'\b[^>]*>.*?</'+tag+r'>'
+                common = re.search(pattern, template, re.S).group().replace(slugs[2], slugs[0])
+                doc, n = re.subn(pattern, lambda m: common, doc, count=1, flags=re.S)
+                assert n == 1, (page, tag)
+            # Match the existing stylesheet stack and retain only the new synopsis styling.
+            links = re.findall(r'<link rel="stylesheet"[^>]*>', template)
+            doc = re.sub(r'<link rel="stylesheet"[^>]*>', '', doc)
+            doc = doc.replace('</head>', ''.join(links)+'<link rel="stylesheet" href="/assets/css/seven-book.css?v=2"></head>')
+            doc = re.sub(r'<script defer src="[^"]*site\.js[^"]*"></script>', lambda m: re.search(r'<script defer src="[^"]*site\.js[^"]*"></script>', template).group(), doc, count=1)
+            # Use identical gallery lightbox markup and its initialization order.
+            lightbox = re.search(r'<div class="lightbox" id="lightbox".*?(?=<script)', template, re.S).group().strip()
+            doc = re.sub(r'<div class="lightbox" id="lightbox".*?(?=</body>|<script)', '', doc, flags=re.S)
+            doc = doc.replace('<script defer src="/assets/js/site.js', lightbox+'\n<script defer src="/assets/js/site.js', 1)
+            doc = doc.replace('seven-went-up-front.jpg', 'seven-went-up-front.webp')
+            doc = re.sub(r'(<meta property="og:image" content=")[^"]*(")', r'\1https://bulentimat.ch/assets/images/seven-went-up-front.webp\2', doc, count=1)
+            assert doc.count('id="lightbox"') == 1
+            assert doc.count('class="gallery-trigger"') == 2
+            assert 'seven-went-up-preview.pdf#view=FitH' in doc
+            assert 'PDF · 12 ' in doc
+        # Standardize marketplace headings and copy, while keeping existing book-specific links.
+        store = store_section(doc)
+        common = store_section(template)
+        links = re.findall(r'<a class="amazon-market-link"[^>]*href="([^"]+)"', store)
+        common_links = re.findall(r'<a class="amazon-market-link"[^>]*href="([^"]+)"', common)
+        assert len(links) == len(common_links) == 13, (page, len(links), len(common_links))
+        index = iter(links)
+        common = re.sub(r'(<a class="amazon-market-link"[^>]*href=")[^"]+(")', lambda m:m.group(1)+next(index)+m.group(2), common)
+        doc = doc.replace(store, common)
+        doc = doc.replace("book-standard.css?v=1", "book-standard.css?v=2")
+        page.write_text(doc, encoding="utf-8")
+    # Update all surfaces to use the supplied original artwork rather than the Amazon thumbnail.
+    for rel in ("index.html", "books/index.html", "shop/index.html"):
+        page = root / lang / rel
+        doc = page.read_text(encoding="utf-8").replace("seven-went-up-front.jpg","seven-went-up-front.webp")
+        page.write_text(doc,encoding="utf-8")
+    print("PASS: shared full book page template, covers, preview and 13 marketplaces:", lang or "EN")
+
+# Retain the same typography, card dimensions and responsive actions in all book pages.
+css = root / "assets/css/book-standard.css"
+css.write_text(css.read_text(encoding="utf-8") + """
+.preview-section .pdf-toolbar{border-radius:20px 20px 0 0}
+.book-hero .book-hero-art img{object-fit:contain}
+.covers-grid .cover-card img{object-fit:contain}
+[data-theme=dark] .amazon-market-link{background:var(--panel-soft,#1d303b);color:var(--ink,#e7eef1);border-color:var(--line)}
+[data-theme=dark] .amazon-market-link .amazon-market-copy strong,[data-theme=dark] .amazon-market-link .amazon-market-arrow{color:var(--ink,#e7eef1)}
+[data-theme=dark] .amazon-market-link .amazon-market-copy small{color:var(--muted,#b3c3ce)}
+""",encoding="utf-8")
