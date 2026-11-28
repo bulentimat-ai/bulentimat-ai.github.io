@@ -14,6 +14,7 @@ on:
       - 'scripts/patch_kindle_links.py'
       - 'scripts/patch_published_books.py'
       - 'scripts/patch_seven_went_up.py'
+      - 'scripts/patch_book_catalogue.py'
       - 'assets/css/portfolio-v2.css'
       - 'assets/images/hero-abstract.webp'
       - 'assets/images/avatar-guney-clean.webp.b64'
@@ -229,6 +230,13 @@ jobs:
           grep -q 'https://www.amazon.com/dp/B0HBJHR583' _site/tr/books/seven-went-up-six-came-down/index.html
           grep -q 'SEVEN WENT UP' _site/index.html
           grep -q 'SEVEN WENT UP' _site/tr/index.html
+
+      - name: Normalize bilingual book catalogue titles and formats
+        run: |
+          python3 scripts/patch_book_catalogue.py _site
+          grep -q 'white-space:nowrap' _site/assets/css/site.css
+          grep -q 'Kindle eBook · Paperback' _site/books/index.html
+          grep -q 'Kindle eBook · Paperback' _site/tr/books/index.html
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
