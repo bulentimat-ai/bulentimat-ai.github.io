@@ -148,7 +148,8 @@ for rel in ("index.html", "tr/index.html"):
     html = (root / rel).read_text(encoding="utf-8")
     panel = html.split('<div class="home-books">', 1)[1].split("</div>", 1)[0]
     assert panel.count('<a class="home-book') == 3, f"Homepage book count mismatch in {rel}"
-    for forbidden in ("LITERARY MYSTERY", "EDEBÎ GİZEM", "A NOVEL", "The Tale of a Husky"):
+    for forbidden in ("LITERARY MYSTERY", "EDEBÎ GİZEM", "A NOVEL"):
         assert forbidden not in panel, f"Stale homepage book descriptor {forbidden} in {rel}"
+    assert not re.search(r'<small>\s*The Tale of a Husky\s*</small>', panel), f"Stale Husky descriptor in {rel}"
     assert panel.count("<small>") == 3, f"Missing format labels in {rel}"
 print("PASS: EN/TR Books catalogues show three books; homepage shows three one-line titles with format-only labels.")
