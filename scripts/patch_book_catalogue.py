@@ -6,8 +6,8 @@ import sys
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "_site")
 formats = {
-    "SEVEN WENT UP — SIX CAME DOWN": "Kindle eBook",
-    "AWOOO CHRONICLES": "Kindle eBook",
+    "SEVEN WENT UP — SIX CAME DOWN": "Kindle eBook · Paperback",
+    "AWOOO CHRONICLES": "Kindle eBook · Paperback",
     "AWOOO: The Tale of a Husky": "Kindle eBook · Paperback",
 }
 
