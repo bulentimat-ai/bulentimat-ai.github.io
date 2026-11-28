@@ -220,6 +220,19 @@ for rel, desc in [
     doc=re.sub(r'<meta name="description" content="[^"]*">',f'<meta name="description" content="{desc}">',doc,count=1)
     write(p,doc)
 
+# Replace stale author-profile placeholders with the two verified public profiles.
+for tr in (False, True):
+    path = ROOT / ("tr/books/index.html" if tr else "books/index.html")
+    doc = read(path)
+    start = doc.index('<section class="author-store-section section-space">')
+    end = doc.index("</section>", start) + len("</section>")
+    if tr:
+        section = """<section class="author-store-section section-space"><div class="section-heading"><div><span class="section-kicker">YAYIN</span><h2>Yazar profilleri</h2></div><p>Kitaplarımı Amazon’da keşfet, Goodreads’te yazar profilimi takip et.</p></div><div class="store-grid"><div class="store-card"><span class="store-mark amazon-brand">amazon</span><h3>Amazon Author Central</h3><p>Amazon’daki kitaplarımı ve yazar sayfamı görüntüle.</p><a class="button button-outline" href="https://www.amazon.com/author/bulentimat" target="_blank" rel="noopener noreferrer">Amazon yazar sayfası ↗</a></div><div class="store-card"><span class="store-mark">goodreads</span><h3>Goodreads</h3><p>Goodreads’te kitaplarımı keşfet ve yazar profilimi takip et.</p><a class="button button-outline" href="https://www.goodreads.com/author/show/69755244.B_lent_mat" target="_blank" rel="noopener noreferrer">Goodreads yazar profili ↗</a></div></div></section>"""
+    else:
+        section = """<section class="author-store-section section-space"><div class="section-heading"><div><span class="section-kicker">PUBLISHING</span><h2>Author profiles</h2></div><p>Discover my books on Amazon and follow my author profile on Goodreads.</p></div><div class="store-grid"><div class="store-card"><span class="store-mark amazon-brand">amazon</span><h3>Amazon Author Central</h3><p>Explore my books and author page on Amazon.</p><a class="button button-outline" href="https://www.amazon.com/author/bulentimat" target="_blank" rel="noopener noreferrer">Amazon author page ↗</a></div><div class="store-card"><span class="store-mark">goodreads</span><h3>Goodreads</h3><p>Discover my books and follow my author profile on Goodreads.</p><a class="button button-outline" href="https://www.goodreads.com/author/show/69755244.B_lent_mat" target="_blank" rel="noopener noreferrer">Goodreads author profile ↗</a></div></div></section>"""
+    doc = doc[:start] + section + doc[end:]
+    write(path, doc)
+
 # Assertions: both language versions and all key surfaces must contain the new title and ASIN.
 for rel in ["index.html","tr/index.html","books/index.html","tr/books/index.html","shop/index.html","tr/shop/index.html","books/seven-went-up-six-came-down/index.html","tr/books/seven-went-up-six-came-down/index.html"]:
     doc=read(ROOT/rel)
