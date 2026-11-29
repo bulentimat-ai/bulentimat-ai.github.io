@@ -381,7 +381,7 @@ for lang in ("","tr/"):
         doc = doc[:p]+re.sub(r'>.*?</p>',lambda _: '>'+intro+'</p>',doc[p:end+4],count=1,flags=re.S)+doc[end+4:]
     detail = 'books/seven-went-up-six-came-down/'
     feature = ('<section class="audit-feature" aria-labelledby="featured-novel-title"><a href="'+detail+'"><img src="/assets/images/seven-went-up-front.webp" alt="SEVEN WENT UP — SIX CAME DOWN" loading="lazy"></a><div>'
-               '<span class="section-kicker">'+('YENİ ROMAN' if tr else 'LATEST NOVEL')+'</span><h2 id="featured-novel-title"><a href="'+detail+'">SEVEN WENT UP — SIX CAME DOWN</a></h2><p>'+('Son teleferiğe yedi kişi biner; zirvede yalnızca altı kişi sayılır.' if tr else 'Seven board the last cable car. At the top, only six are counted.')+'</p><a class="button button-primary" href="'+detail+'#read-preview">'+('Örnek oku' if tr else 'Read a sample')+' ↗</a></div></section>')
+               '<span class="section-kicker">'+('YENİ ROMAN' if tr else 'LATEST NOVEL')+'</span><h2 id="featured-novel-title"><a href="'+detail+'">SEVEN WENT UP — SIX CAME DOWN</a></h2><p>'+('Son teleferiğe yedi kişi biner; zirvede yalnızca altı kişi sayılır.' if tr else 'Seven board the last cable car. At the top, only six are counted.')+'</p><a class="button button-primary" href="'+detail+'">'+('Kitabı incele' if tr else 'Explore the book')+' ↗</a></div></section>')
     marker='<section class="author-profile-strip"'
     assert doc.count(marker)==1,home
     put(home,attach_audit_css(doc.replace(marker,feature+marker,1)))
