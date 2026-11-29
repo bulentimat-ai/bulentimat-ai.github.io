@@ -755,3 +755,107 @@ for lang in ("","tr/"):
         doc=load(page).replace("portfolio-audit.css?v=20261129\"","portfolio-audit.css?v=20261129-hardcover\"")
         put(page,doc)
 print("PASS: SEVEN WENT UP hardcover format on 8 bilingual pages, direct US hardcover link and preserved regional stores.")
+
+
+# Edition-specific purchase controls for every published book.
+# Paperback fallback uses the book's existing linked Amazon listing where
+# a distinct print ASIN has not yet been supplied or independently verified.
+edition_links = {
+    "seven-went-up-six-came-down": {
+        "Kindle": "https://www.amazon.com/dp/B0HBJHR583",
+        "Paperback": "https://www.amazon.com/dp/B0HBJHR583",
+        "Hardcover": "https://www.amazon.com/dp/B0HT8BFCRL",
+    },
+    "awooo-chronicles": {
+        "Kindle": "https://www.amazon.com/dp/B0HSP3CDBF",
+        "Paperback": "https://www.amazon.com/dp/B0HSP3CDBF",
+    },
+    "awooo-the-tale-of-a-husky": {
+        "Kindle": "https://www.amazon.com/dp/B0HSMDXKWG",
+        "Paperback": "https://www.amazon.com/dp/B0HSSS6M5P",
+    },
+}
+
+def edition_actions(slug, tr, position):
+    editions = edition_links[slug]
+    order = ("Hardcover", "Paperback", "Kindle") if "Hardcover" in editions else ("Kindle", "Paperback")
+    group_label = "Amazon kitap formatları" if tr else "Amazon book editions"
+    controls = []
+    for kind in order:
+        label = kind+" satın al" if tr else "Buy "+kind
+        style = "button-primary" if kind==order[0] else "button-outline"
+        controls.append(f'<a class="button {style} edition-buy" data-edition="{kind.lower()}" href="{editions[kind]}" target="_blank" rel="noopener noreferrer">{label} <span aria-hidden="true">↗</span></a>')
+    note = ""
+    if editions["Kindle"] == editions["Paperback"]:
+        note = '<p class="edition-format-note">'+("Paperback için Amazon ürün sayfasında basılı kitap seçeneğini seçin." if tr else "For paperback, select the paperback edition on the Amazon product page.")+'</p>'
+    return f'<div class="edition-purchase edition-{position}" aria-label="{group_label}"><div class="edition-buttons edition-count-{len(order)}">'+''.join(controls)+'</div>'+note+'</div>'
+
+for lang in ("","tr/"):
+    tr=bool(lang)
+    base=root/lang
+    for slug,editions in edition_links.items():
+        page=base/"books"/slug/"index.html"
+        doc=load(page)
+        # Keep the original regional buttons and Other stores link, but remove
+        # the previously standalone hardcover button to avoid duplication.
+        doc=re.sub(r'<a class="button button-outline seven-hardcover-cta"[^>]*>.*?</a>','',doc,flags=re.S)
+        doc=doc.replace('<div class="seven-hardcover-store"></div>','')
+        # Insert dedicated edition controls after the regional US/UK row.
+        match=re.search(r'<div class="audit-market-actions">.*?</div>',doc,re.S)
+        assert match,page
+        region=match.group()
+        other=re.search(r'<a class="audit-other"[^>]*>.*?</a>',region,re.S)
+        assert other,page
+        new_region=region.replace(other.group(),"")
+        replacement=new_region+edition_actions(slug,tr,"hero")+'<div class="edition-other-wrap">'+other.group()+'</div>'
+        doc=doc[:match.start()]+replacement+doc[match.end():]
+        # Also expose the same edition options in the full marketplace section.
+        store=store_section(doc)
+        insert='<div class="amazon-market-grid">'
+        assert store.count(insert)==1,page
+        revised=store.replace(insert,edition_actions(slug,tr,"store")+insert,1)
+        doc=doc.replace(store,revised,1)
+        if slug=="seven-went-up-six-came-down":
+            doc=doc.replace("Hardcover için aşağıdaki doğrudan ABD bağlantısını kullanabilirsiniz.","Aşağıdaki düğmelerle istediğiniz baskıyı seçebilirsiniz.").replace("For hardcover, use the dedicated US Amazon link below.","Use the edition buttons below to choose your preferred format.")
+        doc=re.sub(r'portfolio-audit\.css\?v=[^"]+', 'portfolio-audit.css?v=20261129-editions',doc)
+        for kind,url in editions.items():
+            assert doc.count('data-edition="'+kind.lower()+'"')==2,(page,kind)
+        assert doc.count('class="amazon-market-link"')==13,page
+        if "Hardcover" not in editions:
+            assert 'data-edition="hardcover"' not in doc,page
+        put(page,doc)
+
+    # Match Shop purchase controls to each book's detail page.
+    page=base/"shop/index.html"
+    doc=load(page)
+    def refresh_shop_editions(m):
+        card=m.group()
+        slug=next((s for s in edition_links if '/'+s+'/' in card),None)
+        if not slug:return card
+        card=re.sub(r'<a class="button button-outline seven-hardcover-cta"[^>]*>.*?</a>','',card,flags=re.S)
+        marker=re.search(r'<div class="audit-shop-links">.*?</div>',card,re.S)
+        assert marker,slug
+        return card[:marker.end()]+edition_actions(slug,tr,"shop")+card[marker.end():]
+    doc=re.sub(r'<article class="shop-product[^"]*"(?:(?!</article>).)*?</article>',refresh_shop_editions,doc,flags=re.S)
+    assert doc.count('data-edition="kindle"')==3 and doc.count('data-edition="paperback"')==3 and doc.count('data-edition="hardcover"')==1,page
+    doc=re.sub(r'portfolio-audit\.css\?v=[^"]+', 'portfolio-audit.css?v=20261129-editions',doc)
+    put(page,doc)
+
+css_path=root/"assets/css/portfolio-audit.css"
+put(css_path,load(css_path)+"""
+/* Consistent edition-specific purchase rows on all book pages. */
+.book-hero .standard-book-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.book-hero .standard-book-actions>a:last-child{grid-column:auto!important}
+.edition-purchase{width:100%;margin:10px 0}
+.edition-buttons{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.edition-buttons.edition-count-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.edition-buttons .button{min-width:0;min-height:44px;white-space:normal;justify-content:center;text-align:center;padding:10px 8px;line-height:1.3;margin:0;font-size:13px}
+.edition-format-note{font-size:12px!important;line-height:1.4!important;color:var(--muted);margin:7px 0 0!important}
+.edition-other-wrap{text-align:center;margin:10px 0}
+.edition-other-wrap .audit-other{color:var(--green);font-size:13px}
+.edition-store{margin:0 0 20px}
+.edition-shop .edition-buttons.edition-count-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+.edition-shop .edition-buttons.edition-count-3>a:first-child{grid-column:1/-1}
+@media(max-width:500px){.edition-buttons.edition-count-3{grid-template-columns:repeat(2,minmax(0,1fr))}.edition-buttons.edition-count-3>a:first-child{grid-column:1/-1}}
+""")
+print("PASS: all six bilingual book detail pages and both Shop pages have format-specific purchase controls; hardcover limited to SEVEN WENT UP.")
