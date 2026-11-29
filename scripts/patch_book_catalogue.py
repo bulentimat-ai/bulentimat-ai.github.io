@@ -668,3 +668,90 @@ for lang in ("","tr/"):
         assert 'src="/assets/images/instagram-'+handle+'-20261129.webp"' in visual,(lang,handle)
 assert all(n>=2 for n in avatar_counts.values()),avatar_counts
 print("PASS: Instagram avatars refreshed on linked profile images:",avatar_counts)
+
+
+# SEVEN WENT UP hardcover edition — author-confirmed Amazon US listing.
+seven_slug = "seven-went-up-six-came-down"
+hardcover_url = "https://www.amazon.com/dp/B0HT8BFCRL"
+old_format = "Kindle eBook · Paperback"
+seven_format = "Kindle eBook · Paperback · Hardcover"
+
+for lang in ("", "tr/"):
+    tr = bool(lang)
+    base = root / lang
+    hardcover_label = "Hardcover satın al" if tr else "Buy Hardcover"
+    hardcover_button = (f'<a class="button button-outline seven-hardcover-cta" href="{hardcover_url}" '
+                        f'target="_blank" rel="noopener noreferrer">{hardcover_label} <span aria-hidden="true">↗</span></a>')
+    # Homepage book card and latest-novel feature.
+    page = base / "index.html"
+    doc = load(page)
+    def update_home_card(m):
+        return m.group().replace("<small>"+old_format+"</small>", "<small>"+seven_format+"</small>")
+    doc,n = re.subn(r'<a class="home-book seven-home-book"[^>]*>.*?</a>',update_home_card,doc,count=1,flags=re.S)
+    assert n == 1 and "<small>"+seven_format+"</small>" in doc,page
+    doc,n = re.subn(r'(<section class="audit-feature"[^>]*>.*?</p>)(<a class="button button-primary")',
+                    lambda m:m.group(1)+'<p class="seven-feature-format">'+seven_format+'</p>'+m.group(2),doc,count=1,flags=re.S)
+    assert n == 1,page
+    put(page,doc)
+
+    # Catalog: change only the new novel's format label.
+    page = base / "books/index.html"
+    doc = load(page)
+    doc,n = re.subn(r'<article class="book-list-card seven-book-list-card"[^>]*>.*?</article>',
+                     lambda m:m.group().replace(old_format,seven_format),doc,count=1,flags=re.S)
+    assert n == 1 and doc.count(seven_format)==1,page
+    put(page,doc)
+
+    # Shop: retain Kindle/marketplace destinations and add a distinct hardcover link.
+    page = base / "shop/index.html"
+    doc = load(page)
+    def update_shop_card(m):
+        card=m.group().replace(old_format,seven_format)
+        return card.replace('<a class="audit-other"',hardcover_button+'<a class="audit-other"',1)
+    doc,n = re.subn(r'<article class="shop-product seven-shop-card"[^>]*>.*?</article>',update_shop_card,doc,count=1,flags=re.S)
+    assert n == 1 and doc.count(hardcover_url)==1 and doc.count(seven_format)==1,page
+    put(page,doc)
+
+    # Book detail: direct hardcover link near the existing Amazon US/UK actions,
+    # plus the same dedicated link in the purchase section. Regional hardcover
+    # listings other than the author-supplied US link are not assumed.
+    page = base / "books" / seven_slug / "index.html"
+    doc = load(page)
+    doc = doc.replace(old_format,seven_format)
+    doc,n = re.subn(r'(<div class="audit-market-actions">.*?)(<a class="audit-other")',
+                    lambda m:m.group(1)+hardcover_button+m.group(2),doc,count=1,flags=re.S)
+    assert n == 1,page
+    store = store_section(doc)
+    heading = "Amazon — "+seven_format
+    store = re.sub(r'<h3>.*?</h3>',lambda _: '<h3>'+heading+'</h3>',store,count=1,flags=re.S)
+    summary = ("Amazon’da Kindle eBook, paperback veya hardcover sürümünü inceleyin. Formatların erişilebilirliği mağazaya göre değişebilir."
+               if tr else "Explore Kindle eBook, paperback and hardcover editions on Amazon. Availability may vary by marketplace.")
+    intro = ("Ülkenizdeki Amazon mağazasını seçin. Hardcover için aşağıdaki doğrudan ABD bağlantısını kullanabilirsiniz."
+             if tr else "Choose your Amazon marketplace. For hardcover, use the dedicated US Amazon link below.")
+    store = re.sub(r'(</h2></div>)<p>.*?</p>',lambda m:m.group(1)+'<p>'+summary+'</p>',store,count=1,flags=re.S)
+    store = re.sub(r'<p class="market-intro">.*?</p>',lambda _: '<p class="market-intro">'+intro+'</p><div class="seven-hardcover-store">'+hardcover_button+'</div>',store,count=1,flags=re.S)
+    doc = doc.replace(store_section(doc),store,1)
+    assert doc.count(hardcover_url)==2 and doc.count('class="amazon-market-link"')==13,page
+    assert seven_format in doc,page
+    put(page,doc)
+
+    # Ensure the other two books' individual pages are untouched by this edition.
+    for slug in ("awooo-chronicles","awooo-the-tale-of-a-husky"):
+        other=load(base/"books"/slug/"index.html")
+        assert hardcover_url not in other and seven_format not in other,slug
+
+css_path=root/"assets/css/portfolio-audit.css"
+put(css_path,load(css_path)+"""
+.seven-feature-format{font-size:13px;color:var(--muted);font-weight:600}
+.audit-market-actions .seven-hardcover-cta{grid-column:1/-1}
+.audit-shop-links .seven-hardcover-cta{flex-basis:100%;justify-content:center}
+.seven-hardcover-store{margin:0 0 18px}
+.seven-hardcover-store .button{min-height:44px;justify-content:center}
+@media(max-width:500px){.seven-hardcover-store .button{width:100%}}
+""")
+for lang in ("","tr/"):
+    for rel in ("index.html","shop/index.html","books/"+seven_slug+"/index.html"):
+        page=root/lang/rel
+        doc=load(page).replace("portfolio-audit.css?v=20261129\"","portfolio-audit.css?v=20261129-hardcover\"")
+        put(page,doc)
+print("PASS: SEVEN WENT UP hardcover format on 8 bilingual pages, direct US hardcover link and preserved regional stores.")
