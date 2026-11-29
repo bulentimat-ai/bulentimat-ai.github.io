@@ -616,3 +616,55 @@ for lang in ("", "tr/"):
     assert 'og:image" content="'+site_url+poster_web+'"' in doc,page
     put(page,doc)
 print("PASS: OPEN GROUND poster, direct film links, bilingual text, responsive layout and sharing metadata.")
+
+
+# 2026-11-29 Instagram profile refresh: repository-owned optimized avatars.
+import base64
+import json
+avatar_source = Path("assets/images/instagram-avatars-20261129.json")
+avatar_data = json.loads(avatar_source.read_text(encoding="utf-8"))
+avatar_specs = {
+    "bulentimat": ("personal", "00317af80da6ad3107e407ea4013b2065fded5741862cbca1c8ed4e8422ae1e9"),
+    "bulentcreates": ("creator", "1f8c06faf52677abdef4fdd349d18362b1c26454244edba8880b7eff011ee01e"),
+    "guneythehusky": ("guney", "0b617d0c81d5d6d00fd9eae92839c84aaa29bc9a632e3d4ffbffcc92e1a21ada"),
+}
+for handle,(kind,sha) in avatar_specs.items():
+    data = base64.b64decode(avatar_data[kind],validate=True)
+    assert hashlib.sha256(data).hexdigest()==sha,handle
+    assert data.startswith(b"RIFF") and data[8:12]==b"WEBP",handle
+    (root/"assets/images"/("instagram-"+handle+"-20261129.webp")).write_bytes(data)
+
+# Scope to images inside actual Instagram profile links; retain existing
+# portraits in About, film posters, story photographs, and all links/layout.
+avatar_counts = {handle:0 for handle in avatar_specs}
+for page in root.rglob("*.html"):
+    doc=load(page)
+    tr=page.relative_to(root).parts[0]=="tr"
+    def refresh_profile(match):
+        anchor=match.group()
+        handle=next((h for h in avatar_specs if re.search(r'href="https://www\.instagram\.com/'+h+r'/?(?:\?[^"]*)?"',anchor)),None)
+        if handle is None:return anchor
+        alt_texts={
+            "bulentimat": "Güney ile siyah beyaz yakın plan portre" if tr else "Black-and-white close-up portrait with Güney",
+            "bulentcreates": "Güney ile açık arazide siyah beyaz portre" if tr else "Black-and-white outdoor portrait with Güney",
+            "guneythehusky": "Açık arazide duran Güney" if tr else "Güney standing in an open field",
+        }
+        def replace_avatar(m):
+            tag=m.group()
+            if not re.search(r'src="[^"]*avatar-[^"]*"',tag):return tag
+            tag=re.sub(r'src="[^"]+"',lambda _:'src="/assets/images/instagram-'+handle+'-20261129.webp"',tag,count=1)
+            tag=re.sub(r'alt="[^"]*"',lambda _:'alt="'+alt_texts[handle]+'"',tag,count=1)
+            avatar_counts[handle]+=1
+            return tag
+        return re.sub(r'<img\b[^>]*>',replace_avatar,anchor)
+    new=re.sub(r'<a\b[^>]*href="https://www\.instagram\.com/[^"]+"[^>]*>.*?</a>',refresh_profile,doc,flags=re.S)
+    if new!=doc:put(page,new)
+for lang in ("","tr/"):
+    home=load(root/lang/"index.html")
+    for handle in avatar_specs:
+        assert 'src="/assets/images/instagram-'+handle+'-20261129.webp"' in home,(lang,handle)
+    visual=load(root/lang/"visual-stories/index.html")
+    for handle in ("bulentimat","guneythehusky"):
+        assert 'src="/assets/images/instagram-'+handle+'-20261129.webp"' in visual,(lang,handle)
+assert all(n>=2 for n in avatar_counts.values()),avatar_counts
+print("PASS: Instagram avatars refreshed on linked profile images:",avatar_counts)
