@@ -552,3 +552,67 @@ for route in images:
             doc=doc.replace('</head>','<meta name="twitter:card" content="summary_large_image">\n</head>',1)
         put(page,doc)
 print("PASS: localized descriptive Gentian gallery captions and social card types.")
+
+
+# OPEN GROUND — author-supplied original film poster; preserve full 16:9 artwork.
+poster_path = root / "assets/images/open-ground-poster.jpg"
+poster_url = "https://d2ol7oe51mr4n9.cloudfront.net/user_3Lum1zJjO96eiqJljGZPc2qT8El/ab543971-d586-418b-ba3d-dd21fc7a34a4.jpg"
+poster_sha256 = "6b854debf33b2bacffe9055b59a11597c044a1a72c52395c1aab58c8e1d7a865"
+with urllib.request.urlopen(urllib.request.Request(poster_url, headers={"User-Agent":"Mozilla/5.0"}), timeout=60) as response:
+    poster_bytes = response.read()
+assert hashlib.sha256(poster_bytes).hexdigest() == poster_sha256, "Unexpected poster bytes"
+poster_path.write_bytes(poster_bytes)
+film_link = "https://www.instagram.com/reel/DgTgxzXI6fG/"
+poster_web = "/assets/images/open-ground-poster.jpg"
+film_css = """
+/* Featured film: full artwork, no cropping or overlaid text. */
+.audit-film.open-ground-film{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:center;gap:clamp(18px,3vw,36px);padding:clamp(16px,3vw,28px)}
+.open-ground-film .film-poster{display:block;min-width:0;border-radius:12px;overflow:hidden;line-height:0;box-shadow:0 10px 25px #0002}
+.open-ground-film .film-poster img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+.open-ground-film .film-copy{min-width:0}
+.open-ground-film .film-copy h2{font-size:clamp(25px,3vw,38px);letter-spacing:.035em;line-height:1.15}
+.open-ground-film .film-credit{font-size:14px;font-weight:600;color:var(--muted);margin:0 0 12px}
+.open-ground-film .film-description{line-height:1.65;margin:0 0 18px}
+.open-ground-film .button{min-height:44px;justify-content:center}
+.open-ground-film .film-poster:focus-visible{outline:3px solid var(--green);outline-offset:4px}
+@media(max-width:760px){.audit-film.open-ground-film{grid-template-columns:minmax(0,1fr);gap:20px}.open-ground-film .button{width:100%}}
+"""
+audit_style_path = root / "assets/css/portfolio-audit.css"
+put(audit_style_path, load(audit_style_path) + "\n" + film_css)
+
+for lang in ("", "tr/"):
+    tr = bool(lang)
+    page = root / lang / "visual-stories/index.html"
+    doc = load(page)
+    kicker = "ÖNE ÇIKAN FİLM" if tr else "FEATURED FILM"
+    credit = "Bülent İmat imzalı kısa film" if tr else "A short film by Bülent İmat"
+    description = ("Açık arazide yalnızlık, hareket ve dostluk duygusunu sinematik bir görsel hikâye olarak keşfeden kısa film." if tr else "A cinematic visual story exploring solitude, movement and companionship in open land.")
+    alt = ("OPEN GROUND afişi: dramatik bulutların altında açık arazide duran bir adam ve bir Sibirya kurdu." if tr else "Poster for OPEN GROUND, showing a man and a husky standing in an open field under dramatic clouds.")
+    button = "Filmi izle" if tr else "Watch the film"
+    markup = (f'<section class="audit-film open-ground-film" aria-labelledby="open-ground-title">'
+              f'<a class="film-poster" href="{film_link}" target="_blank" rel="noopener noreferrer" aria-label="{escape(button,quote=True)} — OPEN GROUND">'
+              f'<img src="{poster_web}" alt="{escape(alt,quote=True)}" width="1536" height="864" loading="lazy" decoding="async"></a>'
+              f'<div class="film-copy"><span class="section-kicker">{kicker}</span><h2 id="open-ground-title">OPEN GROUND</h2>'
+              f'<p class="film-credit">{credit}</p><p class="film-description">{description}</p>'
+              f'<a class="button button-primary" href="{film_link}" target="_blank" rel="noopener noreferrer">{button} <span aria-hidden="true">↗</span></a></div></section>')
+    doc,n = re.subn(r'<section class="audit-film">.*?</section>',lambda _:markup,doc,count=1,flags=re.S)
+    assert n==1,page
+    # Set sharing cards specifically for this film while retaining the page's canonical URL.
+    social_title = "OPEN GROUND — " + credit
+    for kind,key,value in (
+        ("property","og:title",social_title),
+        ("property","og:description",description),
+        ("property","og:image",site_url+poster_web),
+        ("property","og:image:alt",alt),
+        ("name","twitter:title",social_title),
+        ("name","twitter:description",description),
+        ("name","twitter:image",site_url+poster_web),
+        ("name","twitter:image:alt",alt),
+    ):
+        doc=re.sub(r'<meta\b[^>]*\b'+kind+r'=["\']'+re.escape(key)+r'["\'][^>]*>','',doc,flags=re.I)
+        doc=doc.replace('</head>',f'<meta {kind}="{key}" content="{escape(value,quote=True)}">\n</head>',1)
+    doc=doc.replace("portfolio-audit.css?v=20261129","portfolio-audit.css?v=20261129-open-ground")
+    assert doc.count('id="open-ground-title"')==1 and doc.count('href="'+film_link+'"')==2,page
+    assert 'og:image" content="'+site_url+poster_web+'"' in doc,page
+    put(page,doc)
+print("PASS: OPEN GROUND poster, direct film links, bilingual text, responsive layout and sharing metadata.")
