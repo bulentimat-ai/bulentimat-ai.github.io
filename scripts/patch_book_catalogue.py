@@ -312,3 +312,211 @@ css.write_text(css.read_text(encoding="utf-8") + """
 [data-theme=dark] .amazon-market-link .amazon-market-copy strong,[data-theme=dark] .amazon-market-link .amazon-market-arrow{color:var(--ink,#e7eef1)}
 [data-theme=dark] .amazon-market-link .amazon-market-copy small{color:var(--muted,#b3c3ce)}
 """,encoding="utf-8")
+
+
+# 2026-11-29 portfolio audit: shared purchase routes, editorial feature and SEO.
+from html import escape
+from xml.etree.ElementTree import Element, SubElement, tostring
+import os
+
+site_url = "https://bulentimat.ch"
+audit_css = """
+.audit-feature{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);align-items:center;gap:clamp(18px,4vw,44px);margin:18px 0;padding:clamp(18px,4vw,34px);border:1px solid var(--line);border-radius:24px;background:var(--panel)}
+.audit-feature img{display:block;max-width:100%;width:210px;max-height:340px;object-fit:contain;border-radius:5px;margin:auto;box-shadow:0 12px 26px #0003}
+.audit-feature h2{font-size:clamp(22px,3.2vw,34px);line-height:1.15;margin:8px 0 12px}
+.audit-feature p{line-height:1.65;margin:0 0 18px}
+.audit-feature .button{white-space:normal;text-align:center}
+.audit-market-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 6px;width:100%;align-items:center}
+.audit-market-actions .button{justify-content:center;text-align:center;min-height:44px;padding:10px 12px;white-space:normal}
+.audit-market-actions .audit-other{grid-column:1/-1;font-size:13px;text-align:center;color:var(--green);text-underline-offset:3px;padding:6px}
+.audit-excerpt{max-width:770px;margin:20px auto 28px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:clamp(18px,4vw,36px)}
+.audit-excerpt p{font:clamp(16px,1.5vw,19px)/1.75 Georgia,serif;margin:0 0 14px}
+.audit-excerpt .section-kicker{margin-bottom:15px;display:block}
+.audit-excerpt .button{font-family:inherit}
+.audit-film{margin:20px 0;padding:24px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}
+.audit-film h2{margin:8px 0 12px}
+.audit-film p{margin:0 0 18px}
+.audit-shop-links{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;margin:12px 0}
+.audit-shop-links .button{font-size:12px;min-height:44px;padding:9px 10px}
+.audit-shop-links .audit-other{font-size:12px}
+.home-hero .home-hero-navigation{max-width:480px}
+@media(max-width:500px){.audit-feature{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:14px;padding:17px}.audit-feature h2{font-size:19px}.audit-feature p{font-size:13px}.audit-feature .button{font-size:12px;padding:10px}.audit-feature .section-kicker{font-size:10px}.audit-market-actions{gap:8px}}
+@media(max-width:340px){.audit-feature{grid-template-columns:1fr}.audit-feature img{max-height:230px}}
+"""
+def put(page, doc):
+    page.write_text(doc, encoding="utf-8")
+def load(page):
+    return page.read_text(encoding="utf-8")
+def attach_audit_css(doc):
+    if 'portfolio-audit.css' not in doc:
+        doc = doc.replace('</head>','<link rel="stylesheet" href="/assets/css/portfolio-audit.css?v=20261129"></head>',1)
+    return doc
+def section_with_id(doc, anchor):
+    return re.search(r'<section\b[^>]*id="'+anchor+r'"[^>]*>.*?</section>',doc,re.S).group()
+def marketplace_links(doc):
+    links = re.findall(r'<a class="amazon-market-link"[^>]*href="([^"]+)"',doc)
+    assert len(links)==13, len(links)
+    us = next(x for x in links if re.match(r'https://www\.amazon\.com/',x))
+    uk = next(x for x in links if re.match(r'https://www\.amazon\.co\.uk/',x))
+    return us,uk
+def quick_stores(us,uk,other,tr,cls="audit-market-actions"):
+    return ('<div class="'+cls+'"><a class="button button-primary" href="'+escape(us,quote=True)+'" target="_blank" rel="noopener noreferrer">Amazon US ↗</a>'
+            '<a class="button button-outline" href="'+escape(uk,quote=True)+'" target="_blank" rel="noopener noreferrer">Amazon UK ↗</a>'
+            '<a class="audit-other" href="'+other+'">'+('Diğer mağazalar' if tr else 'Other stores')+' ↓</a></div>')
+
+for lang in ("","tr/"):
+    tr = bool(lang)
+    base = root / lang
+    home = base / "index.html"
+    doc = load(home)
+    # Two discovery actions; the new novel has a prominent editorial feature.
+    actions = '<div class="hero-cta home-hero-navigation"><a class="button button-primary" href="books/">'+('Kitapları keşfet' if tr else 'Explore books')+' ↗</a><a class="button button-ghost" href="apps/">'+('Uygulamaları keşfet' if tr else 'Explore apps')+' ↗</a></div>'
+    doc,n = re.subn(r'<div class="hero-cta home-hero-navigation">.*?</div>',lambda _:actions,doc,count=1,flags=re.S)
+    assert n==1,home
+    intro = ('İsviçre’de yaşayan bir yazar ve uygulama geliştiricisiyim. Alp gizemleri ve Güney’den ilham alan hikâyeler yazıyor, İsviçre Alpleri’ni keşfetmek için iPhone uygulamaları geliştiriyorum.' if tr else 'I’m Bülent İmat, a writer and app developer based in Switzerland. I write Alpine mysteries and stories inspired by my husky, Güney, and build iPhone apps for exploring the Swiss Alps.')
+    a = doc.index('<div class="hero-cta home-hero-navigation">')
+    p = doc.rfind('<p',0,a)
+    end = doc.find('</p>',p)
+    if p>=0 and end<a:
+        doc = doc[:p]+re.sub(r'>.*?</p>',lambda _: '>'+intro+'</p>',doc[p:end+4],count=1,flags=re.S)+doc[end+4:]
+    detail = 'books/seven-went-up-six-came-down/'
+    feature = ('<section class="audit-feature" aria-labelledby="featured-novel-title"><a href="'+detail+'"><img src="/assets/images/seven-went-up-front.webp" alt="SEVEN WENT UP — SIX CAME DOWN" loading="lazy"></a><div>'
+               '<span class="section-kicker">'+('YENİ ROMAN' if tr else 'LATEST NOVEL')+'</span><h2 id="featured-novel-title"><a href="'+detail+'">SEVEN WENT UP — SIX CAME DOWN</a></h2><p>'+('Son teleferiğe yedi kişi biner; zirvede yalnızca altı kişi sayılır.' if tr else 'Seven board the last cable car. At the top, only six are counted.')+'</p><a class="button button-primary" href="'+detail+'#read-preview">'+('Örnek oku' if tr else 'Read a sample')+' ↗</a></div></section>')
+    marker='<section class="author-profile-strip"'
+    assert doc.count(marker)==1,home
+    put(home,attach_audit_css(doc.replace(marker,feature+marker,1)))
+
+    # Direct purchase links are derived from each book's existing regional links.
+    destinations={}
+    for slug in slugs:
+        page=base/"books"/slug/"index.html"
+        doc=load(page)
+        us,uk=marketplace_links(doc)
+        destinations[slug]=(us,uk)
+        seven=slug==slugs[0]
+        sample=('Örnek oku' if tr else 'Read a sample') if seven else ('Önsözü oku' if tr else 'Read the foreword')
+        actions=('<div class="detail-actions standard-book-actions"><a class="button button-outline" href="#read-preview">'+sample+' ↓</a><a class="button button-outline" href="#book-covers">'+('Kapakları gör' if tr else 'View covers')+' ↓</a></div>'+quick_stores(us,uk,'#amazon-stores',tr))
+        doc,n=re.subn(r'<div class="detail-actions standard-book-actions">.*?</div>',lambda _:actions,doc,count=1,flags=re.S)
+        assert n==1,page
+        if seven:
+            preview=section_with_id(doc,'read-preview')
+            excerpt=('<div class="audit-excerpt"><span class="section-kicker">'+('BÖLÜM 1 · FEET · İNGİLİZCE ÖRNEK' if tr else 'CHAPTER 1 · FEET')+'</span><p lang="en">Franziska Imstepf wanted the gusts read to her twice, so Elias read them twice. Since the summer, the operations manager had liked to hear most things from him a second time.</p><p lang="en">“Fifty-six at the tower. Sixty-one at the top.”</p><p lang="en">“Sixty-one.” He heard her pen, wherever she was running the storm from tonight. “Trend?”</p><p lang="en">“Up.”</p><a class="button button-primary" href="/assets/previews/seven-went-up-preview.pdf" target="_blank" rel="noopener noreferrer">'+('Örneği okumaya devam et' if tr else 'Continue the sample')+' ↗</a></div>')
+            preview=preview.replace('<div class="pdf-toolbar">',excerpt+'<div class="pdf-toolbar">',1)
+            doc=doc.replace(section_with_id(doc,'read-preview'),preview)
+        # Keep format information consistent with the author's last confirmed label.
+        doc=doc.replace('Store links will be activated when the book is available in the relevant store.','Choose your Amazon marketplace. Edition availability may vary.')
+        doc=doc.replace('Available on Amazon Kindle','Kindle eBook · Paperback')
+        put(page,attach_audit_css(doc))
+
+    catalog=base/"books/index.html"
+    doc=load(catalog)
+    for slug in slugs:
+        def card_edit(m):
+            card=m.group()
+            if 'href="'+slug+'/"' not in card:return card
+            label=('Örnek oku' if tr else 'Read a sample') if slug==slugs[0] else ('Önsözü oku' if tr else 'Read the foreword')
+            card=re.sub(r'(<a[^>]*href="'+re.escape(slug)+r'/#read-preview"[^>]*>).*?</a>',lambda x:x.group(1)+label+' ↓</a>',card,count=1,flags=re.S)
+            if slug==slugs[1]:
+                card=re.sub(r'(<h2>AWOOO CHRONICLES</h2><p>).*?</p>',lambda x:x.group(1)+('Bir Sibirya kurdunun alışılmadık anlatımıyla özgürlük, kar, inatçılık ve duyulma arzusu üzerine deneysel bir roman.' if tr else 'An unconventional novel of freedom, snow and stubbornness, told in the distinctive voice of a Siberian Husky.')+'</p>',card,count=1,flags=re.S)
+            return card
+        doc=re.sub(r'<article class="book-list-card[^"]*"(?:(?!</article>).)*?</article>',card_edit,doc,flags=re.S)
+    put(catalog,attach_audit_css(doc))
+
+    shop=base/"shop/index.html"
+    doc=load(shop)
+    books=section_with_id(doc,'books')
+    def shop_card(m):
+        card=m.group()
+        slug=next((s for s in slugs if '/'+s+'/' in card or 'href="../books/'+s+'/' in card),None)
+        if not slug:return card
+        card=re.sub(r'(</h3>)<p>.*?</p>',r'\1<p>Kindle eBook · Paperback</p>',card,count=1,flags=re.S)
+        us,uk=destinations[slug]
+        other='../books/'+slug+'/#amazon-stores'
+        actions=quick_stores(us,uk,other,tr,'audit-shop-links')+'<a class="button button-outline" href="../books/'+slug+'/">'+('Kitap sayfası' if tr else 'Book page')+' ↗</a>'
+        card=re.sub(r'<div class="shop-book-actions">.*?</div>',lambda _: '<div class="shop-book-actions">'+actions+'</div>',card,count=1,flags=re.S)
+        return card
+    edited=re.sub(r'<article class="shop-product[^"]*"(?:(?!</article>).)*?</article>',shop_card,books,flags=re.S)
+    edited=re.sub(r'<div class="shop-platform-note">.*?</div>','',edited,flags=re.S)
+    assert edited.count('Kindle eBook · Paperback')==3,shop
+    put(shop,attach_audit_css(doc.replace(books,edited)))
+
+    privacy=base/"privacy/index.html"
+    doc=load(privacy)
+    if tr:
+        doc=re.sub(r'<p>Yalnızca yazarın izin verdiği PDF bölümleri yayımlanır:.*?</p>','<p>Yalnızca yazarın yayımlanmasına izin verdiği kısa PDF örnekleri sunulur. Kitapların tam sürümleri sitede bulunmaz.</p>',doc,flags=re.S)
+    else:
+        doc=re.sub(r'<p>Only author-approved PDF excerpts are publicly hosted:.*?</p>','<p>Only short PDF excerpts approved by the author are publicly hosted. Complete books are not hosted on this website.</p>',doc,flags=re.S)
+    put(privacy,doc)
+
+    alpine=base/"apps/swiss-alpine-routes/index.html"
+    doc=load(alpine)
+    doc=doc.replace('Swiss Alpine Routes, Swiss Alpine Routes uygulamasının Türkçe dil seçeneğidir.','İsviçre Rotam, Swiss Alpine Routes’un Türkçe adıdır. Uygulama İngilizce ve Türkçe kullanılabilir.')
+    doc=doc.replace('One app for Switzerland. Swiss Alpine Routes is the Turkish localization, not a separate product.','One app for Switzerland, available in English and Turkish. İsviçre Rotam is the Turkish name of Swiss Alpine Routes.')
+    if tr:doc=doc.replace('Official app website','Resmî siteyi aç')
+    put(alpine,doc)
+
+    gentian=base/"apps/gentian/index.html"
+    doc=load(gentian)
+    # Use the existing unlettered Swiss Alpine landscape, retaining original artwork elsewhere.
+    doc=re.sub(r'(<section class="app-hero"><img src=")[^"]+(" alt=")[^"]+(")',lambda m:m.group(1)+'/assets/images/hero-alps.webp'+m.group(2)+('İsviçre Alpleri' if tr else 'Swiss Alpine landscape')+m.group(3),doc,count=1)
+    put(gentian,doc)
+
+    stories=base/"visual-stories/index.html"
+    doc=load(stories)
+    # User-supplied direct film URL; do not label an unrelated image as a film still.
+    film=('<section class="audit-film"><span class="section-kicker">'+('ÖNE ÇIKAN FİLM' if tr else 'FEATURED FILM')+'</span><h2>'+('Görsel bir hikâye' if tr else 'A visual story')+'</h2><p>'+('Instagram’da filmin tamamını izleyin.' if tr else 'Watch the film directly on Instagram.')+'</p><a class="button button-primary" href="https://www.instagram.com/p/DgQWjotjuiF/" target="_blank" rel="noopener noreferrer">'+('Filmi izle' if tr else 'Watch the film')+' ↗</a></section>')
+    # Insert immediately after the first hero section.
+    start=doc.index('<main')
+    end=doc.index('</section>',start)+len('</section>')
+    doc=doc[:end]+film+doc[end:]
+    put(stories,attach_audit_css(doc))
+
+# Absolute canonical, reciprocal language links, Open Graph image metadata and sitemap.
+images={
+    '':'hero-abstract.webp',
+    'books/':'seven-went-up-front.webp',
+    'books/seven-went-up-six-came-down/':'seven-went-up-front.webp',
+    'books/awooo-chronicles/':'chronicles-front.webp',
+    'books/awooo-the-tale-of-a-husky/':'husky-front.webp',
+    'apps/':'gentian-cover.webp',
+    'apps/gentian/':'gentian-cover.webp',
+    'apps/swiss-alpine-routes/':'swiss-alpine-cover.webp',
+    'shop/':'seven-went-up-front.webp',
+    'visual-stories/':'hero-alps.webp',
+    'about/':'avatar-bulent.webp',
+    'contact/':'avatar-bulent.webp',
+    'privacy/':'hero-abstract.webp',
+}
+sitemap=Element('urlset',{'xmlns':'http://www.sitemaps.org/schemas/sitemap/0.9','xmlns:xhtml':'http://www.w3.org/1999/xhtml'})
+for route,img in images.items():
+    assert (root/'assets/images'/img).is_file(),img
+    for lang in ('','tr/'):
+        page=root/lang/route/'index.html'
+        assert page.is_file(),page
+        doc=load(page)
+        en=site_url+'/'+route
+        tr_url=site_url+'/tr/'+route
+        canonical=site_url+'/'+lang+route
+        doc=re.sub(r'<link\b[^>]*\bhreflang=["\'][^"\']+["\'][^>]*>','',doc,flags=re.I)
+        doc=re.sub(r'<link\b[^>]*rel=["\']canonical["\'][^>]*>','',doc,flags=re.I)
+        doc=re.sub(r'<meta\b[^>]*property=["\']og:(?:image|url|locale)["\'][^>]*>','',doc,flags=re.I)
+        doc=re.sub(r'<meta\b[^>]*name=["\']twitter:image["\'][^>]*>','',doc,flags=re.I)
+        tags=(f'<link rel="canonical" href="{canonical}">\n<link rel="alternate" hreflang="en" href="{en}">\n<link rel="alternate" hreflang="tr" href="{tr_url}">\n'
+              f'<link rel="alternate" hreflang="x-default" href="{en}">\n<meta property="og:url" content="{canonical}">\n'
+              f'<meta property="og:locale" content="{"tr_TR" if lang else "en_US"}">\n<meta property="og:image" content="{site_url}/assets/images/{img}">\n<meta name="twitter:image" content="{site_url}/assets/images/{img}">\n')
+        doc=doc.replace('</head>',tags+'</head>',1)
+        if lang:
+            doc=re.sub(r'<html\b[^>]*\blang="[^"]+"',lambda m: re.sub(r'lang="[^"]+"','lang="tr"',m.group()),doc,count=1)
+        put(page,doc)
+        node=SubElement(sitemap,'url')
+        SubElement(node,'loc').text=canonical
+        for code,url in [('en',en),('tr',tr_url),('x-default',en)]:
+            SubElement(node,'xhtml:link',{'rel':'alternate','hreflang':code,'href':url})
+(root/'sitemap.xml').write_bytes(b'<?xml version="1.0" encoding="UTF-8"?>\n'+tostring(sitemap,encoding='utf-8'))
+robots=root/'robots.txt'
+old=load(robots) if robots.exists() else 'User-agent: *\nAllow: /\n'
+old=re.sub(r'^Sitemap:.*\n?','',old,flags=re.M|re.I)
+put(robots,old.rstrip()+'\n\nSitemap: '+site_url+'/sitemap.xml\n')
+put(root/'assets/css/portfolio-audit.css',audit_css)
+assert len(sitemap)==26
+print("PASS: 26 canonical/hreflang/Open Graph pages; shared direct purchase links, featured novel and sitemap.")
