@@ -520,3 +520,35 @@ put(robots,old.rstrip()+'\n\nSitemap: '+site_url+'/sitemap.xml\n')
 put(root/'assets/css/portfolio-audit.css',audit_css)
 assert len(sitemap)==26
 print("PASS: 26 canonical/hreflang/Open Graph pages; shared direct purchase links, featured novel and sitemap.")
+
+
+# Accessible Gentian gallery labels derived from the seven original screenshots.
+gentian_labels_en=("Discover the Swiss Alps","Explore Oeschinensee","Plan public transport connections","Check mountain conditions","Navigate with Swiss maps","Save your next adventure","Read mountain guidance")
+gentian_labels_tr=("İsviçre Alpleri’ni keşfet","Oeschinensee’yi incele","Toplu taşıma bağlantılarını planla","Dağ koşullarını kontrol et","İsviçre haritalarıyla yönünü bul","Sonraki gezini kaydet","Dağ rehberini oku")
+for lang in ("","tr/"):
+    page=root/lang/"apps/gentian/index.html"
+    doc=load(page)
+    labels=gentian_labels_tr if lang else gentian_labels_en
+    def gallery_label(m):
+        card=m.group()
+        ix=re.search(r'gentian-([1-7])\.webp',card)
+        if not ix:return card
+        label=escape(labels[int(ix.group(1))-1],quote=True)
+        card=re.sub(r'data-caption="[^"]*"',lambda _: 'data-caption="'+label+'"',card,count=1)
+        card=re.sub(r'aria-label="[^"]*"',lambda _: 'aria-label="'+('Büyüt: ' if lang else 'Enlarge: ')+label+'"',card,count=1)
+        card=re.sub(r'alt="[^"]*"',lambda _: 'alt="'+label+'"',card,count=1)
+        card=re.sub(r'<span>(?:Screen|Ekran)\s+0?[1-7]\s*',lambda _: '<span>'+label+' ',card,count=1)
+        return card
+    doc=re.sub(r'<button class="screen-card gallery-trigger"[^>]*>.*?</button>',gallery_label,doc,flags=re.S)
+    assert all(escape(x,quote=True) in doc for x in labels),page
+    put(page,doc)
+
+# Ensure sharing platforms also receive a card type on all canonical pages.
+for route in images:
+    for lang in ("","tr/"):
+        page=root/lang/route/"index.html"
+        doc=load(page)
+        if not re.search(r'<meta\b[^>]*name=["\']twitter:card["\']',doc,re.I):
+            doc=doc.replace('</head>','<meta name="twitter:card" content="summary_large_image">\n</head>',1)
+        put(page,doc)
+print("PASS: localized descriptive Gentian gallery captions and social card types.")
