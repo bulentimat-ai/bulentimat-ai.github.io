@@ -464,7 +464,7 @@ for lang in ("","tr/"):
     stories=base/"visual-stories/index.html"
     doc=load(stories)
     # User-supplied direct film URL; do not label an unrelated image as a film still.
-    film=('<section class="audit-film"><span class="section-kicker">'+('ÖNE ÇIKAN FİLM' if tr else 'FEATURED FILM')+'</span><h2>'+('Görsel bir hikâye' if tr else 'A visual story')+'</h2><p>'+('Instagram’da filmin tamamını izleyin.' if tr else 'Watch the film directly on Instagram.')+'</p><a class="button button-primary" href="https://www.instagram.com/p/DgQWjotjuiF/" target="_blank" rel="noopener noreferrer">'+('Filmi izle' if tr else 'Watch the film')+' ↗</a></section>')
+    film=('<section class="audit-film"><span class="section-kicker">'+('ÖNE ÇIKAN FİLM' if tr else 'FEATURED FILM')+'</span><h2>'+('Görsel bir hikâye' if tr else 'A visual story')+'</h2><p>'+('Instagram’da filmin tamamını izleyin.' if tr else 'Watch the film directly on Instagram.')+'</p><a class="button button-primary" href="https://www.instagram.com/reel/DgTgxzXI6fG/" target="_blank" rel="noopener noreferrer">'+('Filmi izle' if tr else 'Watch the film')+' ↗</a></section>')
     # Insert immediately after the first hero section.
     start=doc.index('<main')
     end=doc.index('</section>',start)+len('</section>')
