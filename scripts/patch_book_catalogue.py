@@ -769,6 +769,7 @@ edition_links = {
     "awooo-chronicles": {
         "Kindle": "https://www.amazon.com/dp/B0HSP3CDBF",
         "Paperback": "https://www.amazon.com/dp/B0HSP3CDBF",
+        "Hardcover": "https://www.amazon.com/dp/B0HTC13X2L",
     },
     "awooo-the-tale-of-a-husky": {
         "Kindle": "https://www.amazon.com/dp/B0HSMDXKWG",
@@ -837,7 +838,7 @@ for lang in ("","tr/"):
         assert marker,slug
         return card[:marker.end()]+edition_actions(slug,tr,"shop")+card[marker.end():]
     doc=re.sub(r'<article class="shop-product[^"]*"(?:(?!</article>).)*?</article>',refresh_shop_editions,doc,flags=re.S)
-    assert doc.count('data-edition="kindle"')==3 and doc.count('data-edition="paperback"')==3 and doc.count('data-edition="hardcover"')==1,page
+    assert doc.count('data-edition="kindle"')==3 and doc.count('data-edition="paperback"')==3 and doc.count('data-edition="hardcover"')==sum("Hardcover" in e for e in edition_links.values()),page
     doc=re.sub(r'portfolio-audit\.css\?v=[^"]+', 'portfolio-audit.css?v=20261129-editions',doc)
     put(page,doc)
 
@@ -858,4 +859,56 @@ put(css_path,load(css_path)+"""
 .edition-shop .edition-buttons.edition-count-3>a:first-child{grid-column:1/-1}
 @media(max-width:500px){.edition-buttons.edition-count-3{grid-template-columns:repeat(2,minmax(0,1fr))}.edition-buttons.edition-count-3>a:first-child{grid-column:1/-1}}
 """)
-print("PASS: all six bilingual book detail pages and both Shop pages have format-specific purchase controls; hardcover limited to SEVEN WENT UP.")
+print("PASS: all six bilingual book detail pages and both Shop pages have format-specific purchase controls; hardcover restricted to published editions.")
+
+
+# AWOOO CHRONICLES hardcover release: use the existing shared edition template.
+# Scope metadata updates to this title only, after all older format patches.
+chronicles_slug = "awooo-chronicles"
+chronicles_hardcover = edition_links[chronicles_slug]["Hardcover"]
+for lang in ("", "tr/"):
+    tr = bool(lang)
+    base = root / lang
+    for rel, pattern in (
+        ("index.html", r'<a class="home-book[^"]*"[^>]*>.*?</a>'),
+        ("books/index.html", r'<article class="book-list-card[^"]*"[^>]*>.*?</article>'),
+        ("shop/index.html", r'<article class="shop-product[^"]*"[^>]*>.*?</article>'),
+    ):
+        page = base / rel
+        doc = load(page)
+        changed = [0]
+        def update_chronicles_format(m):
+            card = m.group()
+            if not re.search(r'href="(?:\.\./|books/)*awooo-chronicles/',card):
+                return card
+            assert old_format in card and seven_format not in card,page
+            changed[0]+=1
+            return card.replace(old_format,seven_format)
+        doc = re.sub(pattern,update_chronicles_format,doc,flags=re.S)
+        assert changed[0]==1,(page,changed)
+        assert doc.count(seven_format)>=2,page
+        if rel=="shop/index.html":
+            assert doc.count(chronicles_hardcover)==1,page
+        put(page,doc)
+
+    page = base/"books"/chronicles_slug/"index.html"
+    doc = load(page)
+    doc = doc.replace(old_format,seven_format)
+    store = store_section(doc)
+    revised = re.sub(r'<h3>.*?</h3>',lambda _: '<h3>Amazon — '+seven_format+'</h3>',store,count=1,flags=re.S)
+    summary = ("Amazon’da Kindle eBook, paperback veya hardcover sürümünü inceleyin. Formatların erişilebilirliği mağazaya göre değişebilir." if tr else "Explore Kindle eBook, paperback and hardcover editions on Amazon. Availability may vary by marketplace.")
+    intro = ("Ülkenizdeki Amazon mağazasını seçin. Aşağıdaki düğmelerle istediğiniz baskıyı seçebilirsiniz." if tr else "Choose your Amazon marketplace. Use the edition buttons below to choose your preferred format.")
+    revised = re.sub(r'(</h2></div>)<p>.*?</p>',lambda m:m.group(1)+'<p>'+summary+'</p>',revised,count=1,flags=re.S)
+    revised = re.sub(r'<p class="market-intro">.*?</p>',lambda _: '<p class="market-intro">'+intro+'</p>',revised,count=1,flags=re.S)
+    doc = doc.replace(store,revised,1)
+    assert doc.count(chronicles_hardcover)==2,page
+    assert doc.count('class="edition-buttons edition-count-3"')==2,page
+    assert doc.count('class="amazon-market-link"')==13,page
+    assert doc.count('data-edition="hardcover"')==2,page
+    assert '<p class="soft-meta">' in doc and seven_format in doc,page
+    put(page,doc)
+    other=load(base/"books/awooo-the-tale-of-a-husky/index.html")
+    assert 'data-edition="hardcover"' not in other and chronicles_hardcover not in other
+    seven=load(base/"books/seven-went-up-six-came-down/index.html")
+    assert seven.count('data-edition="hardcover"')==2 and chronicles_hardcover not in seven
+print("PASS: AWOOO CHRONICLES hardcover uses identical three-edition purchase template in both languages, with existing artwork, previews and regional links retained.")
