@@ -243,6 +243,84 @@ jobs:
           python3 -m pip install --disable-pip-version-check Pillow PyMuPDF
           python3 scripts/update_book_previews.py _site
 
+      - name: Publish four Instagram profiles in two rows (EN and TR)
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import base64
+          import re
+          root = Path("_site")
+          for handle, data in (("imatlabs", "UklGRowFAABXRUJQVlA4IIAFAADwGwCdASpkAGQAPpU+m0mloyKhKTJNALASiWUAy3CoJvT955VhIz9p/3XgweJu1d/nt8DAB9Xu1V9Bu5I/2vHsUAPzp6rn9V9M3tr+lP/R7hv8y/sn/U7HfpMnrqxKrxzG2PyLj+s4NBhyMRahJ9z63nAROsw67EestGxUqkk6qWVKZmFu8fdHics7uPGnu1vi6MRoPOA+RyXHaY5PU9hVD+m3EyX1RN9JMd0PANbhe3TP/t5YvAZoMl6Vy+ePCAgmtC//5quGNZ9F34B3uRnx5Usvk/nNC4ibnC8c2FyPUwXSx+UBWj0AAP7/F1/BGpr1z0yT/oxubpZI5fK76pSM+58MKX9r5HB6/d7+AOaJEAU7xTDyx4zLeAvvcaWlyb3WhcI+dOPdO7n+qSRC3+5DJ+EBWyco9JhRefRFtN6Pa8V8t5OcSzMm7QIo30o2prunE/IALSr2rKyK3zYBVv27R/oN0UGzoVrnMx/RmmuuUbEbxPk6oeikN726yAMnL8jsODHH4OeBdWtJf4AOaidGA+eFa+Fe0cafVVXzkjDS7F3ODqWqz6sjv9E5UNAVRp3Rn/GYkUeauw1SV9VmyemuvBvmX7H+dpZ6RlJ2tZX+0eFc92p2hdAkbpsDhMP6Nlk2zfZ+ca55fR0BrY5f8bnaMUVgB0NIEQ/n7ybf/4OE27uEHSy2WdvL85mtgVxGZ3Mhb26uuU4My9ezMG8azJk0/iaCdSkQtIjprcmKQGlJhWUdUAeWBKpa8kW1fJRf8Y/su2cd6xmqL+Q7mi3l073/LjbkLgFT8kbOb3rcLYl2uVtWt7GV+WsMOuXazwSRUXE0golNfxolRkfJ6+iW9Pb42COLrc+MJcSzIRnoMZeOSlxIo7WfiVbj8wqUxJm6gkcz/A4Yf4+4jPJSCwpkesybu707ajYtJfEUOHktrFI1o2tuqpxTRpB6KOeX/9cfg9pjdZZQIlHSrmWj9NL9or1QAYDef5oOzMBBt4za6cNHX99gp121v2thDeVFuIMB5qCqiUJ9Gle730/9qR5r6UepX3+SVdW6Jg+ng8EDdv6fk+dNgPSyvC6u3cLOVXLIL9luzTfM6IYohIswDmOWf94U24fzslJ/An5q9sqBks1Lf8uTOcXJEIX3wbTdgWLG7zlWEnk9em3LdvuzV0/L/pXwkLRsp/KyFjZkXaG4w3hHa1oN+l8tTGRfXOEFNQ9krsgnfWzBgKtcQA7xMbijs0OSsDLDMgewpyOs3s/qlvdchTvv4HQQIEZ6BeyIbQx/oun+Z31Qd8z+n2xddhpVf5rvynudwFwP0lNexzDstJuRuStsP7EWSt/1kuxySQmjRgowIyokmzbTB02gZcQVM4z/os4yQATNWzyP2/wkHAw6/ISVBOyeDr69hQcGEnTy39XeWhXh0fj74bR6ZazyfoXarDZ/UxiJDH90RkFAw7L/z26TqaoaEZ90N6m6yh1aG6R2Np5bIPEt6jbscoEeyuNy6qdM+H5XFx4a6R6Vhhef8gkeEKpXM1PrpfHIg2QurCjX62ESUxlHwHo0/tOXi40bfCtTFmyNbpDX1WUHnpxQ2LX0/ylkXfsvRfvY/96s4L+QlERRO2uWFG21H1+CeqQCuHaKah4sbaLELUbpE5uD8DUBpTrEb3OsAhnS9lIph0s2j5UMtRya7p0h0WppmhfnBtdSMtbgVVk4eGjWJEpXNQgooPhhWxdZwE0JNK7/EH6m5j4r/fr+PhsomyytmENqqNyTeqzn7W9ZwjDNeRrM6leMw/jEcHHGXfTalCHM/ReirUNQZbf3a+B7qw/XQCqQBHpJYTXBLWkLPHANFyZU+0zm2CHp7oZlHidRBzAKm8TktX71kYim0xw59CqPAAAA"), ("imateditions", "UklGRu4CAABXRUJQVlA4IOICAAAQEwCdASpkAGQAPo08lkelI6IhNZbIgKARiWkAFeudiv9p5QE+2/LV08t/SxTPfIH9VF6RJlAwrtea9V6J1RYdPMZEKqjz06/1mtC1fB2d8COhC96LQwAxZxBEE9znk7hITyGNZ7G2tcvYK4Xg3+oQk8qkmBjG7nvytvQJm1MiwsvjqV+WdXPF8tAlWRfXdb7j26m4x8pZu1SHWp8xRso/0AD+94I8lmCeavW+CS9SU/H94pYkDaPCQ0A8k9hewdonjBngcEoHNRs6bx/iqiQovdza5n4KX+YswVQtILGbviOZxvPOLQOB8uBBSH1ZCclhgyBo2Y1hWf9DQkdsxSsPwF+3z+srp6z1+T5MDyTaK7zqxiTj/1yB0K7eYWJXIv/AW4JmWBa5BdhQs7K9YqfZinRM2DlnVwqbZvCwdIxc4Fhldq8tiBcrAHJnPpS8MKPZ4piGVqD2rL7XohVqyyqtgXDclZlK23k6XwIvZG9/htqdzA8BDLf8+J0uf3t03VvhYu4AK9E44kbIprX1KfblbwcaJevM5bVN/S7kEAy4FdyCbfiWakslXp0sYDyP6oROlsMcddn9/JMHS5/tIoCTJYFCng7B3Rkrf/jv8zuIaPivgFdIzWUCZR7vLgTsMdhVba0YoMcl86y9zktadnP7WDAW0eoguOJLgVW787vxwlGTWk1aIlSU8W8dWy0sK+3OmvWxD2TMFyLVf3xy+51D4OsHf4wD1+MkdJRU3kJ1klM4mvZsXfbRlsAhJrgWZn9ZIuRSF6qgOwMB2YMKecfK9HJ+1mu5+jo9UXeECtUqINn0uAaWLk4NHKitvMQ+V9jR6qIR/cOyHGCBEMs6JR5rLFUxXGXcrtO3ER5QRWhSBfeSw6bgtZsk6DUPKylYVA0MRqbnSvCz0BT1U9CAy9q8LNO+w1v+UfuWMZFvKp7+BUoBq5LZ337GxYhE/lo5DNUOeQmAEv6FvSjt6N46RIUAAAA=")):
+              image = base64.b64decode(data, validate=True)
+              assert image[:4] == b"RIFF" and image[8:12] == b"WEBP"
+              assert len(image) == int.from_bytes(image[4:8], "little") + 8
+              (root / f"assets/images/avatar-{handle}.webp").write_bytes(image)
+          
+          handles = ("bulentimat", "guneythehusky", "imatlabs", "imateditions")
+          for tr in (False, True):
+              prefix = "tr/" if tr else ""
+              img_prefix = "../" if tr else ""
+              labels = ("Uygulama stüdyosu", "Kitaplar ve yayıncılık") if tr else ("App studio", "Books & publishing")
+              names = ("IMAT Labs", "IMAT Editions")
+              page = root / (prefix + "index.html")
+              html = page.read_text(encoding="utf-8")
+              match = re.search(r'<div class="story-profiles">(.*?)</div>', html, re.S)
+              assert match, page
+              cards = re.findall(r'<a\b[^>]*>.*?</a>', match.group(1), re.S)
+              assert len(cards) == 3, page
+              def existing(handle):
+                  matches = [card for card in cards if f'instagram.com/{handle}/' in card]
+                  assert len(matches) == 1, (page, handle)
+                  return matches[0]
+              def brand_card(handle, name, label):
+                  return (f'<a href="https://www.instagram.com/{handle}/" target="_blank" rel="noopener noreferrer" '
+                          f'aria-label="Instagram · @{handle} · {name}">'
+                          f'<img src="{img_prefix}assets/images/avatar-{handle}.webp?v=20261209" alt="{name}">'
+                          f'<span>@{handle}</span><small>{label}</small></a>')
+              new_cards = existing("bulentimat") + existing("guneythehusky")
+              new_cards += "".join(brand_card(h, n, l) for h, n, l in zip(handles[2:], names, labels))
+              html = html[:match.start(1)] + new_cards + html[match.end(1):]
+              assert html.count("grid-template-columns:repeat(3,minmax(0,1fr));") >= 1
+              html = html.replace("grid-template-columns:repeat(3,minmax(0,1fr));", "grid-template-columns:repeat(2,minmax(0,1fr));", 1)
+              extra_css = """
+              <style id="instagram-four-profiles">
+              .story-social .story-profiles{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:clamp(20px,4vw,30px);column-gap:12px;max-width:400px}
+              .story-social .story-profiles > a{max-width:180px}
+              .story-social .story-profiles > a img{width:clamp(62px,13vw,94px);height:clamp(62px,13vw,94px)}
+              .story-social .story-profiles > a span{font-size:clamp(11px,2.9vw,14px)}
+              .story-social .story-profiles > a small{font-size:clamp(10px,2.5vw,12px)}
+              </style>
+              """
+              html = html.replace("</head>", extra_css + "</head>", 1)
+              final_card = re.search(r'<div class="story-profiles">(.*?)</div>', html, re.S).group(1)
+              assert re.findall(r'href="https://www.instagram.com/([^/]+)/"', final_card) == list(handles)
+              page.write_text(html, encoding="utf-8")
+          
+              contact = root / (prefix + "contact/index.html")
+              doc = contact.read_text(encoding="utf-8")
+              start = doc.index('id="social-media"')
+              end = doc.index("</section>", start)
+              section = doc[start:end]
+              def contact_anchor(handle):
+                  pattern = r'<a\b[^>]*href="https://www.instagram.com/' + re.escape(handle) + r'/"[^>]*>.*?</a>'
+                  found = re.findall(pattern, section, re.S)
+                  assert len(found) == 1, (contact, handle)
+                  return found[0]
+              creator = contact_anchor("bulentcreates")
+              dog = contact_anchor("guneythehusky")
+              section = section.replace(creator, "", 1)
+              links = "".join(f'<a href="https://www.instagram.com/{h}/" target="_blank" rel="noopener noreferrer" class="contact-link"><span>Instagram · {n} <small>@{h}</small></span><span aria-hidden="true">↗</span></a>' for h,n in zip(handles[2:],names))
+              section = section.replace(dog, dog + "\n" + links, 1)
+              old_desc = ("Kişisel paylaşımlarımı @bulentimat, kitap ve uygulama çalışmalarımı @bulentcreates, Güney’in maceralarını @guneythehusky hesabında takip edebilirsiniz. Kod projelerim GitHub’da." if tr else "Follow my personal journey at @bulentimat, books and apps at @bulentcreates, and Güney’s adventures at @guneythehusky. Explore my projects on GitHub.")
+              new_desc = ("Kişisel paylaşımlarımı @bulentimat, Güney’in maceralarını @guneythehusky, uygulamalarımı @imatlabs ve kitaplarımı @imateditions hesabında takip edebilirsiniz. Kod projelerim GitHub’da." if tr else "Follow my personal journey at @bulentimat, Güney’s adventures at @guneythehusky, apps at @imatlabs, and books at @imateditions. Explore my projects on GitHub.")
+              assert section.count(old_desc) == 1, contact
+              section = section.replace(old_desc, new_desc, 1)
+              assert "bulentcreates" not in section and "https://github.com/bulentimat-ai" in section
+              assert re.findall(r'href="https://www.instagram.com/([^/]+)/"', section) == list(handles)
+              contact.write_text(doc[:start] + section + doc[end:], encoding="utf-8")
+              print(f"PASS: {page} and {contact}: four accounts, personal and Güney first.")
+          PY
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
