@@ -33,6 +33,11 @@ ImageDraw.Draw(mask).rounded_rectangle((0,0,size*4-1,size*4-1),radius=round(size
 mask=mask.resize((size,size),Image.Resampling.LANCZOS)
 cover.paste(icon,(px(568),px(33)),mask)
 cover.save(root/"assets/images/gentian-cover-updated.webp",format="WEBP",lossless=True)
+# Convert the approved Vialta artwork to an optimized web asset.
+with Image.open("assets/images/vialta-cover-approved.png") as artwork:
+    assert artwork.width == 1774 and artwork.height == 887, artwork.size
+    artwork.convert("RGB").save(root/"assets/images/vialta-cover-approved.webp",format="WEBP",quality=90,method=6)
+
 for tr in (False,True):
     page=root/("tr/apps/index.html" if tr else "apps/index.html")
     doc=page.read_text(encoding="utf-8")
@@ -54,12 +59,12 @@ for tr in (False,True):
         url=f"https://vialta.ch/assets/screens-vialta/{i:02}.png"
         gallery+=f'<a href="{url}" target="_blank" rel="noopener noreferrer"><img src="{url}" width="1320" height="2868" loading="lazy" decoding="async" alt="{label}"></a>'
     gallery+='</div>'
-    vialta,n=re.subn(r'<a class="app-list-poster showcase-cover"[^>]*>.*?</a>',lambda _:gallery,vialta,count=1,flags=re.S)
+    vialta,n=re.subn(r'(<a class="app-list-poster showcase-cover"[^>]*>).*?</a>',lambda m:m.group(1)+'<img src="/assets/images/vialta-cover-approved.webp" alt="Vialta promotional artwork" width="1774" height="887" loading="lazy" decoding="async"></a>',vialta,count=1,flags=re.S)
     assert n==1 and "swiss-alpine-cover.webp" not in vialta,page
     section=section.replace(gentian,new,1).replace(old,vialta,1)
     css='<style id="vialta-app-previews">.app-list-card .vialta-preview{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 24px;width:calc(100% - 48px);aspect-ratio:2.18/1;border-radius:14px;min-width:0;align-items:stretch;background:transparent;scrollbar-width:thin}.app-list-card .vialta-preview a{flex:0 0 auto;height:100%;aspect-ratio:1320/2868;scroll-snap-align:start;display:block}.app-list-card .vialta-preview img{display:block;height:100%;width:100%;object-fit:contain;border-radius:8px}@media(max-width:760px){.app-list-card .vialta-preview{margin:0 15px;width:calc(100% - 30px);border-radius:10px}}</style>'
-    doc=(doc[:start]+section+doc[end:]).replace("</head>",css+"</head>",1)
-    assert "enzian-icon.png" in doc and "vialta-icon.png" in doc and doc.count("https://vialta.ch/assets/screens-vialta/")==20
+    doc=doc[:start]+section+doc[end:]
+    assert "enzian-icon.png" in doc and "vialta-icon.png" in doc and doc.count("/assets/images/vialta-cover-approved.webp")==1
     page.write_text(doc,encoding="utf-8")
     print("PASS:",page)
 
@@ -82,11 +87,11 @@ for tr in (False,True):
     for i in (1,2,3,4):
         tiles+=f'<img src="https://vialta.ch/assets/screens-vialta/{i:02}.png" alt="{labels[i-1]}" width="1320" height="2868" loading="lazy" decoding="async">'
     tiles+='</div>'
-    v,n=re.subn(r'<img class="sar-promo-image"[^>]*>',lambda _:tiles,v,count=1)
-    assert n==1 and "swiss-alpine-cover.webp" not in v and "vialta-icon.png" in v,home
+    v,n=re.subn(r'(<img class="sar-promo-image"[^>]*?)src="[^"]+"([^>]*?)alt="[^"]+"',lambda m:m.group(1)+'src="/assets/images/vialta-cover-approved.webp"'+m.group(2)+'alt="Vialta promotional artwork"',v,count=1)
+    assert n==1 and "swiss-alpine-cover.webp" not in v and "vialta-icon.png" in v and "/assets/images/vialta-cover-approved.webp" in v,home
     section=section.replace(gentian,g,1).replace(old,v,1)
     home_css='<style id="home-vialta-preview">.portfolio-shop-grid .home-vialta-preview{display:flex;justify-content:center;align-items:center;gap:3px;aspect-ratio:2.27/1;width:100%;overflow:hidden;border-radius:13px;border:1px solid rgba(17,43,61,.11);background:#10283e;box-sizing:border-box}.portfolio-shop-grid .home-vialta-preview img{display:block;width:calc((100% - 9px)/4);height:100%;object-fit:contain;min-width:0;margin:0;border-radius:3px}@media(max-width:650px){.portfolio-shop-grid .home-vialta-preview{aspect-ratio:2.18/1}}</style>'
-    doc=(doc[:start]+section+doc[end:]).replace("</head>",home_css+"</head>",1)
+    doc=doc[:start]+section+doc[end:]
     home.write_text(doc,encoding="utf-8")
     print("PASS:",home)
 
