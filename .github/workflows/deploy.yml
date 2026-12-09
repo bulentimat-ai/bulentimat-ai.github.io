@@ -238,6 +238,11 @@ jobs:
           grep -q 'Kindle eBook · Paperback' _site/books/index.html
           grep -q 'Kindle eBook · Paperback' _site/tr/books/index.html
 
+      - name: Update and verify all book preview PDF covers
+        run: |
+          python3 -m pip install --disable-pip-version-check Pillow PyMuPDF
+          python3 scripts/update_book_previews.py _site
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
