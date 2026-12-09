@@ -918,19 +918,22 @@ print("PASS: AWOOO CHRONICLES hardcover uses identical three-edition purchase te
 # Publish the complete front/back artwork without cropping or changing purchase links.
 from html import escape as escape_cover
 new_covers = {
-    "husky": ("awooo-the-tale-of-a-husky", "AWOOO: The Tale of a Husky", "https://d2ol7oe51mr4n9.cloudfront.net/user_3Lum1zJjO96eiqJljGZPc2qT8El/c3f25093-f84a-4ebd-8251-9e823de1f938.jpg", "54d6269d004f260ac5d6ff47038f692e911f9872c72f735d58310cfb0434805b"),
+    "husky": ("awooo-the-tale-of-a-husky", "AWOOO: The Tale of a Husky", "https://d2ol7oe51mr4n9.cloudfront.net/user_3Lum1zJjO96eiqJljGZPc2qT8El/d471e945-5c64-469e-b493-aa022b439c85.jpg", "a0a9e081075ed2cc404fc1d96ec6f44637772ffeaa87ad1330254921cb14fee6"),
     "chronicles": ("awooo-chronicles", "AWOOO CHRONICLES", "https://d2ol7oe51mr4n9.cloudfront.net/user_3Lum1zJjO96eiqJljGZPc2qT8El/ee1f9386-1b2c-480f-ba03-f3ea87f5999d.jpg", "b802b1e751817664a0fdbe650de25478e8dc299c422508092a7bab658d234f56"),
     "seven-went-up": ("seven-went-up-six-came-down", "SEVEN WENT UP — SIX CAME DOWN", "https://d2ol7oe51mr4n9.cloudfront.net/user_3Lum1zJjO96eiqJljGZPc2qT8El/90f24cf0-0c62-42f7-8cc4-a7fb4ad2224b.jpg", "784706a6645bf6bcac1a2f1a36c651c03e9c047132239fbe9489f9edba722135"),
 }
 new_names = {}
 for prefix, (slug, title, url, digest) in new_covers.items():
-    name = prefix + "-new-cover-20261209.jpg"
+    name = prefix + ("-new-cover-20261210.jpg" if prefix == "husky" else "-new-cover-20261209.jpg")
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(request, timeout=60) as response:
         data = response.read()
     assert hashlib.sha256(data).hexdigest() == digest, ("Cover checksum mismatch", slug)
     assert data.startswith(b"\xff\xd8"), slug
     (root / "assets/images" / name).write_bytes(data)
+    if prefix == "husky":
+        # Retain the build-time alias consumed by the existing preview-cover generator.
+        (root / "assets/images" / "husky-new-cover-20261209.jpg").write_bytes(data)
     new_names[prefix] = name
 
 # One combined artwork replaces the former separate front/back cover gallery.
