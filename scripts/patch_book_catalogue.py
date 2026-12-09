@@ -912,3 +912,96 @@ for lang in ("", "tr/"):
     seven=load(base/"books/seven-went-up-six-came-down/index.html")
     assert seven.count('data-edition="hardcover"')==2 and chronicles_hardcover not in seven
 print("PASS: AWOOO CHRONICLES hardcover uses identical three-edition purchase template in both languages, with existing artwork, previews and regional links retained.")
+
+
+# 2026-12-09: author-supplied new cover mockups, 1080 x 1350 (4:5).
+# Publish the complete front/back artwork without cropping or changing purchase links.
+from html import escape as escape_cover
+new_covers = {
+    "husky": ("awooo-the-tale-of-a-husky", "AWOOO: The Tale of a Husky", "https://d2ol7oe51mr4n9.cloudfront.net/user_3Lum1zJjO96eiqJljGZPc2qT8El/c3f25093-f84a-4ebd-8251-9e823de1f938.jpg", "54d6269d004f260ac5d6ff47038f692e911f9872c72f735d58310cfb0434805b"),
+    "chronicles": ("awooo-chronicles", "AWOOO CHRONICLES", "https://d2ol7oe51mr4n9.cloudfront.net/user_3Lum1zJjO96eiqJljGZPc2qT8El/ee1f9386-1b2c-480f-ba03-f3ea87f5999d.jpg", "b802b1e751817664a0fdbe650de25478e8dc299c422508092a7bab658d234f56"),
+    "seven-went-up": ("seven-went-up-six-came-down", "SEVEN WENT UP — SIX CAME DOWN", "https://d2ol7oe51mr4n9.cloudfront.net/user_3Lum1zJjO96eiqJljGZPc2qT8El/90f24cf0-0c62-42f7-8cc4-a7fb4ad2224b.jpg", "784706a6645bf6bcac1a2f1a36c651c03e9c047132239fbe9489f9edba722135"),
+}
+new_names = {}
+for prefix, (slug, title, url, digest) in new_covers.items():
+    name = prefix + "-new-cover-20261209.jpg"
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        data = response.read()
+    assert hashlib.sha256(data).hexdigest() == digest, ("Cover checksum mismatch", slug)
+    assert data.startswith(b"\xff\xd8"), slug
+    (root / "assets/images" / name).write_bytes(data)
+    new_names[prefix] = name
+
+# One combined artwork replaces the former separate front/back cover gallery.
+for lang in ("", "tr/"):
+    for prefix, (slug, title, _, _) in new_covers.items():
+        page = root / lang / "books" / slug / "index.html"
+        doc = load(page)
+        old_gallery = get_section(doc, "book-covers")
+        heading = "Yeni kapak tasarımı" if lang else "New cover design"
+        description = "Yeni ön ve arka kapak tasarımı. Görseli büyütmek için seçin." if lang else "The new front and back covers. Select the image to view it at full size."
+        alt = escape_cover(title + (" — yeni ön ve arka kapak" if lang else " — new front and back covers"), quote=True)
+        src = "/assets/images/" + new_names[prefix]
+        gallery = (
+            '<section class="section-space" id="book-covers"><div class="section-heading"><div>'
+            '<span class="section-kicker">' + ("KAPAK TASARIMI" if lang else "COVER ARTWORK") +
+            '</span><h2>' + heading + '</h2></div><p>' + description + '</p></div>'
+            '<figure class="updated-cover-gallery"><a href="' + src + '" target="_blank" rel="noopener">'
+            '<img class="updated-book-cover" src="' + src + '" alt="' + alt +
+            '" width="1080" height="1350" loading="lazy"></a></figure></section>'
+        )
+        put(page, doc.replace(old_gallery, gallery, 1))
+
+# Rewrite all previous cover references in the rendered bilingual site, including social metadata.
+cover_pattern = re.compile(r'\b(husky|chronicles|seven-went-up)-(?:front|back)\.(?:webp|jpe?g|png)(?:\?[^"\s<>]*)?', re.I)
+for page in root.rglob("*.html"):
+    doc = load(page)
+    revised = cover_pattern.sub(lambda m: new_names[m.group(1).lower()], doc)
+    def update_cover_tag(m):
+        tag = m.group()
+        prefix = next((k for k, v in new_names.items() if v in tag), None)
+        if prefix is None:
+            return tag
+        alt = escape_cover(new_covers[prefix][1] + (" — yeni ön ve arka kapak" if "tr" in page.relative_to(root).parts[:1] else " — new front and back covers"), quote=True)
+        tag = re.sub(r'\s+(?:width|height|alt)="[^"]*"', '', tag)
+        if re.search(r'\bclass="', tag):
+            tag = re.sub(r'(\bclass=")([^"]*)"', lambda q: q.group(1) + q.group(2) + ("" if "updated-book-cover" in q.group(2).split() else " updated-book-cover") + '"', tag, count=1)
+        else:
+            tag = tag.replace("<img", '<img class="updated-book-cover"', 1)
+        return re.sub(r'\s*/?>$', ' alt="' + alt + '" width="1080" height="1350">', tag)
+    revised = re.sub(r'<img\b[^>]*>', update_cover_tag, revised, flags=re.I)
+    if revised != doc:
+        revised = re.sub(r'portfolio-audit\.css(?:\?v=[^"]+)?', 'portfolio-audit.css?v=20261209-covers', revised)
+        put(page, revised)
+
+# Keep 4:5 artwork intact inside existing card, shop and detail layouts.
+css_path = root / "assets/css/portfolio-audit.css"
+put(css_path, load(css_path) + """
+/* New author-supplied book artwork: identical 4:5 format across both languages. */
+img.updated-book-cover{object-fit:contain!important;object-position:center!important;aspect-ratio:4/5!important;height:auto!important;max-width:100%;display:block}
+.book-cover-frame:has(.updated-book-cover),.book-list-image:has(.updated-book-cover){aspect-ratio:4/5!important;height:auto!important}
+.book-cover-frame .updated-book-cover,.book-list-image .updated-book-cover{width:100%;max-height:none}
+.updated-cover-gallery{margin:0 auto;max-width:720px;width:100%}
+.updated-cover-gallery a{display:block}
+.updated-cover-gallery img{width:100%;border-radius:8px;box-shadow:0 12px 26px #0002}
+""")
+
+for lang in ("", "tr/"):
+    for rel in ("index.html", "books/index.html", "shop/index.html"):
+        page = root / lang / rel
+        doc = load(page)
+        for name in new_names.values():
+            assert name in doc, (page, name)
+        assert not cover_pattern.search(doc), page
+    for prefix, (slug, title, _, _) in new_covers.items():
+        page = root / lang / "books" / slug / "index.html"
+        doc = load(page)
+        assert new_names[prefix] in get_section(doc, "book-covers"), page
+        assert not cover_pattern.search(doc), page
+        assert 'id="amazon-stores"' in doc and 'id="read-preview"' in doc, page
+# Remove superseded artwork from the generated public release; source archive remains recoverable.
+for p in (root / "assets/images").iterdir():
+    if p.is_file() and cover_pattern.fullmatch(p.name):
+        p.unlink()
+print("PASS: all three new book artworks in EN/TR Home, Books, Shop, book detail and cover galleries; purchase links and reading previews retained.")
