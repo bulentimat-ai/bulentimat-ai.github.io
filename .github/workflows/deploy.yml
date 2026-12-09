@@ -19,6 +19,7 @@ on:
       - 'assets/images/hero-abstract.webp'
       - 'assets/images/avatar-guney-clean.webp.b64'
       - 'scripts/patch_social_accounts.py'
+      - 'scripts/patch_apps_branding.py'
       - 'assets/images/avatar-personal-2026.webp.b64'
       - 'assets/images/avatar-creator-2026.webp.b64'
   workflow_dispatch:
@@ -321,7 +322,7 @@ jobs:
               print(f"PASS: {page} and {contact}: four accounts, personal and Güney first.")
           PY
 
-      - name: Update Enzian and Vialta cards on Apps pages only
+      - name: Update Gentian and Vialta cards on Apps pages only
         run: python3 scripts/patch_apps_branding.py _site
 
       - name: Configure GitHub Pages
