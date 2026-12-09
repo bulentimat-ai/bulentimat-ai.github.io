@@ -5,7 +5,7 @@ for name in ("enzian","vialta"):
     raw=base64.b64decode(Path(f"assets/images/{name}-icon.png.b64").read_text().strip(),validate=True)
     assert raw.startswith(b"\x89PNG\r\n\x1a\n")
     (root/f"assets/images/{name}-icon.png").write_bytes(raw)
-# Update only the Apps promotional cover; retain the original artwork for other pages.
+# Create the updated Gentian promotional cover for all portfolio product cards.
 from PIL import Image, ImageDraw
 cover=Image.open(root/"assets/images/gentian-cover.webp").convert("RGB")
 w,h=cover.size
@@ -62,3 +62,50 @@ for tr in (False,True):
     assert "enzian-icon.png" in doc and "vialta-icon.png" in doc and doc.count("https://vialta.ch/assets/screens-vialta/")==20
     page.write_text(doc,encoding="utf-8")
     print("PASS:",page)
+
+    # Synchronize the same two products on the homepage and Shop, in both languages.
+    home=root/("tr/index.html" if tr else "index.html")
+    doc=home.read_text(encoding="utf-8")
+    start=doc.index('id="featured-apps"')
+    end=doc.index("</section>",start)
+    section=doc[start:end]
+    cards=re.findall(r'<a class="home-app sar-promo-card"[^>]*>.*?</a>',section,re.S)
+    assert len(cards)==2,home
+    gentian,old=cards
+    g=gentian.replace("Gentian – Swiss Alps","Gentian - Swiss Alps").replace("gentian-cover.webp","gentian-cover-updated.webp")
+    g,n=re.subn(r'<span class="app-symbol gentian"[^>]*></span>','<img class="sar-app-icon" src="/assets/images/enzian-icon.png" alt="Gentian app icon" width="56" height="56">',g,count=1)
+    assert n==1 and "gentian-cover-updated.webp" in g and "Gentian - Swiss Alps" in g,home
+    v=old.replace("Swiss Alpine Routes original app icon with white mountain on red background","Vialta app icon").replace("swiss-alpine-icon.png","vialta-icon.png").replace("Swiss Alpine Routes","Vialta")
+    # Use four genuine current screenshots in the compact homepage thumbnail.
+    # The full ten-image gallery remains accessible through the existing app link.
+    tiles='<div class="home-vialta-preview" aria-label="Vialta screenshots">'
+    for i in (1,2,3,4):
+        tiles+=f'<img src="https://vialta.ch/assets/screens-vialta/{i:02}.png" alt="{labels[i-1]}" width="1320" height="2868" loading="lazy" decoding="async">'
+    tiles+='</div>'
+    v,n=re.subn(r'<img class="sar-promo-image"[^>]*>',lambda _:tiles,v,count=1)
+    assert n==1 and "swiss-alpine-cover.webp" not in v and "vialta-icon.png" in v,home
+    section=section.replace(gentian,g,1).replace(old,v,1)
+    home_css='<style id="home-vialta-preview">.portfolio-shop-grid .home-vialta-preview{display:flex;justify-content:center;align-items:center;gap:3px;aspect-ratio:2.27/1;width:100%;overflow:hidden;border-radius:13px;border:1px solid rgba(17,43,61,.11);background:#10283e;box-sizing:border-box}.portfolio-shop-grid .home-vialta-preview img{display:block;width:calc((100% - 9px)/4);height:100%;object-fit:contain;min-width:0;margin:0;border-radius:3px}@media(max-width:650px){.portfolio-shop-grid .home-vialta-preview{aspect-ratio:2.18/1}}</style>'
+    doc=(doc[:start]+section+doc[end:]).replace("</head>",home_css+"</head>",1)
+    home.write_text(doc,encoding="utf-8")
+    print("PASS:",home)
+
+    shop=root/("tr/shop/index.html" if tr else "shop/index.html")
+    doc=shop.read_text(encoding="utf-8")
+    start=doc.index('<section class="shop-section" id="apps">')
+    end=doc.index("</section>",start)
+    section=doc[start:end]
+    cards=re.findall(r'<article class="shop-product showcase-product">.*?</article>',section,re.S)
+    assert len(cards)==2,shop
+    gentian,old=cards
+    g=gentian.replace("Gentian – Swiss Alps","Gentian - Swiss Alps").replace("gentian-cover.webp","gentian-cover-updated.webp")
+    g,n=re.subn(r'<span class="showcase-logo showcase-logo-gentian"[^>]*></span>','<img class="showcase-logo" src="/assets/images/enzian-icon.png" alt="Gentian app icon" width="54" height="54">',g,count=1)
+    assert n==1 and "gentian-cover-updated.webp" in g and "Gentian - Swiss Alps" in g,shop
+    v=old.replace("Swiss Alpine Routes original red app icon","Vialta app icon").replace("swiss-alpine-icon.png","vialta-icon.png").replace("Swiss Alpine Routes","Vialta").replace("https://isvicrerotam.com/","https://vialta.ch/")
+    v,n=re.subn(r'<div class="shop-app-cover-frame showcase-cover">.*?</div>',lambda _:gallery,v,count=1,flags=re.S)
+    assert n==1 and "swiss-alpine-cover.webp" not in v and "vialta-icon.png" in v,shop
+    section=section.replace(gentian,g,1).replace(old,v,1)
+    shop_css='<style id="shop-vialta-previews">.shop-product .vialta-preview{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;width:100%;aspect-ratio:2.18/1;border-radius:13px;margin:0 0 18px;min-width:0;align-items:stretch;scrollbar-width:thin}.shop-product .vialta-preview a{display:block;flex:0 0 auto;height:100%;aspect-ratio:1320/2868;scroll-snap-align:start}.shop-product .vialta-preview img{display:block;width:100%;height:100%;object-fit:contain;border-radius:8px;box-shadow:none}</style>'
+    doc=(doc[:start]+section+doc[end:]).replace("</head>",shop_css+"</head>",1)
+    shop.write_text(doc,encoding="utf-8")
+    print("PASS:",shop)
