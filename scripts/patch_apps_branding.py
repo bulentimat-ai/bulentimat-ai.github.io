@@ -5,6 +5,34 @@ for name in ("enzian","vialta"):
     raw=base64.b64decode(Path(f"assets/images/{name}-icon.png.b64").read_text().strip(),validate=True)
     assert raw.startswith(b"\x89PNG\r\n\x1a\n")
     (root/f"assets/images/{name}-icon.png").write_bytes(raw)
+# Update only the Apps promotional cover; retain the original artwork for other pages.
+from PIL import Image, ImageDraw
+cover=Image.open(root/"assets/images/gentian-cover.webp").convert("RGB")
+w,h=cover.size
+assert abs(w/h-2)<0.02,cover.size
+scale=w/1250
+def px(v): return round(v*scale)
+# The old logo is centered over an unobstructed blue sky; reconstruct that
+# small area from adjacent sky pixels, then paste the exact approved icon.
+left,right,top,bottom=map(px,(552,698,22,154))
+source=cover.copy()
+for y in range(top,bottom):
+    a=source.getpixel((left-1,y))
+    b=source.getpixel((right,y))
+    for x in range(left,right):
+        t=(x-left+1)/(right-left+1)
+        blend=tuple(round(u*(1-t)+v*t) for u,v in zip(a,b))
+        edge=min(x-left+1,right-x,y-top+1,bottom-y)
+        weight=min(1,edge/max(1,px(7)))
+        old=source.getpixel((x,y))
+        cover.putpixel((x,y),tuple(round(o*(1-weight)+n*weight) for o,n in zip(old,blend)))
+size=px(114)
+icon=Image.open(root/"assets/images/enzian-icon.png").convert("RGB").resize((size,size),Image.Resampling.LANCZOS)
+mask=Image.new("L",(size*4,size*4),0)
+ImageDraw.Draw(mask).rounded_rectangle((0,0,size*4-1,size*4-1),radius=round(size*4*0.23),fill=255)
+mask=mask.resize((size,size),Image.Resampling.LANCZOS)
+cover.paste(icon,(px(568),px(33)),mask)
+cover.save(root/"assets/images/gentian-cover-updated.webp",format="WEBP",lossless=True)
 for tr in (False,True):
     page=root/("tr/apps/index.html" if tr else "apps/index.html")
     doc=page.read_text(encoding="utf-8")
@@ -14,9 +42,11 @@ for tr in (False,True):
     cards=re.findall(r'<article class="app-list-card showcase-app-list-card">.*?</article>',section,re.S)
     assert len(cards)==2,page
     gentian,old=cards
-    new=gentian.replace("Gentian – Swiss Alps","Enzian – Swiss Alps")
-    new,n=re.subn(r'<span class="showcase-logo showcase-logo-gentian"[^>]*></span>','<img class="showcase-logo" src="/assets/images/enzian-icon.png" alt="Enzian app icon" width="54" height="54">',new,count=1)
+    new=gentian.replace("Gentian – Swiss Alps","Gentian - Swiss Alps").replace("Enzian – Swiss Alps","Gentian - Swiss Alps")
+    new,n=re.subn(r'<span class="showcase-logo showcase-logo-gentian"[^>]*></span>','<img class="showcase-logo" src="/assets/images/enzian-icon.png" alt="Gentian app icon" width="54" height="54">',new,count=1)
     assert n==1 and "gentian-cover.webp" in new,page
+    new=new.replace("gentian-cover.webp","gentian-cover-updated.webp")
+    assert "Gentian - Swiss Alps" in new and "Enzian" not in new,page
     vialta=old.replace("Swiss Alpine Routes original red app icon","Vialta app icon").replace("swiss-alpine-icon.png","vialta-icon.png").replace("Swiss Alpine Routes","Vialta").replace("https://isvicrerotam.com/","https://vialta.ch/")
     labels=("Adım adım navigasyon","Sesli yönlendirme","Rota planlayıcı","3D arazi","Resmî rotalar","İsviçre Top 100","Dağ güvenliği","Acil yardım","Çevrimdışı haritalar","Gizlilik") if tr else ("Turn-by-turn navigation","Voice guidance","Route planner","3D terrain","Official routes","Swiss Top 100","Mountain safety","Emergency help","Offline maps","Privacy")
     gallery='<div class="vialta-preview" role="region" tabindex="0" aria-label="'+("Vialta ekran görüntüleri" if tr else "Vialta screenshots")+'">'
