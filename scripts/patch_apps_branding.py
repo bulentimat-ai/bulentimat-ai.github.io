@@ -136,7 +136,46 @@ for tr in (False, True):
     doc = re.sub(r'https?://(?:www\.)?isvicrerotam\.com/?(?=["\'])', "https://vialta.ch/", doc)
     # Keep sharing previews consistent with the visible approved artwork.
     doc = doc.replace("https://bulentimat.ch/assets/images/swiss-alpine-cover.webp", "https://bulentimat.ch/assets/images/vialta-cover-approved.webp")
-    css = '<style id="vialta-detail-gallery">.sar-product .sar-shots{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.sar-product .sar-shots a{display:block;min-width:0}.sar-product .sar-shots img{display:block;width:100%;height:auto;aspect-ratio:1320/2868;object-fit:contain}@media(max-width:760px){.sar-product .sar-shots{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}</style>'
+    # Preserve the actual 2:1 cover dimensions at every viewport, overriding
+    # legacy portrait hero sizing. Never crop or stretch the approved artwork.
+    css = """<style id="vialta-detail-gallery">
+.sar-product img.sar-hero, img.sar-hero[src="/assets/images/vialta-cover-approved.webp"] {
+    display: block;
+    box-sizing: border-box;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 1774 / 887 !important;
+    object-fit: contain !important;
+    object-position: center;
+}
+.sar-product .sar-shots {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+}
+.sar-product .sar-shots a { display: block; min-width: 0; }
+.sar-product .sar-shots img {
+    display: block;
+    width: 100% !important;
+    max-width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    aspect-ratio: 1320 / 2868;
+    object-fit: contain !important;
+}
+@media (max-width: 1000px) {
+    .sar-product .sar-shots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+    .sar-product .sar-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+</style>"""
     doc = doc.replace("</head>", css + "</head>", 1)
     assert "https://vialta.ch/" in doc and "isvicrerotam.com" not in doc, page
     for i in range(1, 11):
