@@ -114,3 +114,33 @@ for tr in (False,True):
     doc=(doc[:start]+section+doc[end:]).replace("</head>",shop_css+"</head>",1)
     shop.write_text(doc,encoding="utf-8")
     print("PASS:",shop)
+
+# Refresh the Vialta product detail pages, without changing their existing URLs
+# or any other portfolio content. Use the same approved cover and official
+# screenshot assets already maintained on the Vialta website.
+for tr in (False, True):
+    page = root / ("tr/apps/swiss-alpine-routes/index.html" if tr else "apps/swiss-alpine-routes/index.html")
+    doc = page.read_text(encoding="utf-8")
+    labels = ("Adım adım navigasyon", "Sesli yönlendirme", "Rota planlayıcı", "3D arazi", "Resmî rotalar", "İsviçre Top 100", "Dağ güvenliği", "Acil yardım", "Çevrimdışı haritalar", "Gizlilik") if tr else ("Turn-by-turn navigation", "Voice guidance", "Route planner", "3D terrain", "Official routes", "Swiss Top 100", "Mountain safety", "Emergency help", "Offline maps", "Privacy")
+    cover_url = "/assets/images/vialta-cover-approved.webp"
+    alt = "Vialta tanıtım görseli" if tr else "Vialta promotional artwork"
+    doc, hero_count = re.subn(r'<img class="sar-hero"[^>]*>', lambda _: f'<img class="sar-hero" src="{cover_url}" alt="{alt}" width="1774" height="887" decoding="async">', doc, count=1)
+    assert hero_count == 1, page
+    gallery = '<div class="sar-shots">'
+    for i, label in enumerate(labels, 1):
+        url = f"https://vialta.ch/assets/screens-vialta/{i:02}.png"
+        gallery += f'<a href="{url}" target="_blank" rel="noopener noreferrer"><img src="{url}" alt="{label}" width="1320" height="2868" loading="lazy" decoding="async"></a>'
+    gallery += "</div>"
+    doc, gallery_count = re.subn(r'<div class="sar-shots">.*?</div>', lambda _: gallery, doc, count=1, flags=re.S)
+    assert gallery_count == 1, page
+    doc = re.sub(r'https?://(?:www\.)?isvicrerotam\.com/?(?=["\'])', "https://vialta.ch/", doc)
+    # Keep sharing previews consistent with the visible approved artwork.
+    doc = doc.replace("https://bulentimat.ch/assets/images/swiss-alpine-cover.webp", "https://bulentimat.ch/assets/images/vialta-cover-approved.webp")
+    css = '<style id="vialta-detail-gallery">.sar-product .sar-shots{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.sar-product .sar-shots a{display:block;min-width:0}.sar-product .sar-shots img{display:block;width:100%;height:auto;aspect-ratio:1320/2868;object-fit:contain}@media(max-width:760px){.sar-product .sar-shots{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}</style>'
+    doc = doc.replace("</head>", css + "</head>", 1)
+    assert "https://vialta.ch/" in doc and "isvicrerotam.com" not in doc, page
+    for i in range(1, 11):
+        assert doc.count(f'src="https://vialta.ch/assets/screens-vialta/{i:02}.png"') == 1, (page, i)
+    assert (root / "assets/images/vialta-cover-approved.webp").is_file(), page
+    page.write_text(doc, encoding="utf-8")
+    print("PASS: Vialta product detail, approved cover, ten ordered screenshots and official website:", page)
